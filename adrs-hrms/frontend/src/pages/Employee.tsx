@@ -455,6 +455,83 @@ export function ExitSelf() {
   );
 }
 
+// ================= Profile settings =================
+export function ProfileSettings() {
+  const { reload } = useAuth();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [done, setDone] = useState(false);
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'));
+
+  const applyTheme = (next: 'light' | 'dark') => {
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem('theme', next);
+  };
+
+  const changePassword = async (event: { preventDefault: () => void }) => {
+    event.preventDefault();
+    setError('');
+    setDone(false);
+    if (newPassword !== confirmPassword) {
+      setError('New passwords do not match.');
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.post('/auth/change-password', { currentPassword, newPassword });
+      setDone(true);
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
+      await reload();
+    } catch (e: any) {
+      setError(e.message ?? 'Could not change password');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <PageHeader title="Profile settings" sub="Manage your password and display preferences." />
+      <div className="grid g2">
+        <Card title="Change password">
+          <form className="form-grid" onSubmit={changePassword}>
+            <label className="field full">
+              <span>Current password</span>
+              <input className="input" type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required />
+            </label>
+            <label className="field">
+              <span>New password</span>
+              <input className="input" type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} required />
+            </label>
+            <label className="field">
+              <span>Confirm new password</span>
+              <input className="input" type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required />
+            </label>
+            {error && <div className="alert bad full" role="alert">{error}</div>}
+            {done && <div className="alert good full">Password updated.</div>}
+            <div className="modal-actions full" style={{ justifyContent: 'flex-start' }}>
+              <Btn kind="primary" type="submit" busy={busy}>Update password</Btn>
+            </div>
+          </form>
+        </Card>
+        <Card title="Appearance">
+          <p className="muted" style={{ marginTop: 0 }}>Choose how ADRS HRMS looks on this device.</p>
+          <div className="row gap">
+            <Btn kind={theme === 'light' ? 'primary' : 'default'} onClick={() => applyTheme('light')}>Light</Btn>
+            <Btn kind={theme === 'dark' ? 'primary' : 'default'} onClick={() => applyTheme('dark')}>Dark</Btn>
+          </div>
+        </Card>
+      </div>
+    </>
+  );
+}
+
 // ================= Team (TL / manager view) =================
 export function Team() {
   const s = useLoad(() => api.get<any[]>('/attendance/team'), []);

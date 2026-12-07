@@ -2,14 +2,14 @@ import { Inbox, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 // ---------- formatting ----------
-export const inr = (n?: number | null) => (n == null ? '—' : '₹' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }));
+export const inr = (n?: number | null) => (n == null ? '\u2014' : '\u20B9' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }));
 export const fmtDate = (s?: string | Date | null) => {
-  if (!s) return '—';
+  if (!s) return '\u2014';
   const d = typeof s === 'string' ? new Date(s.length === 10 ? s + 'T00:00:00' : s) : s;
   return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
-export const fmtTime = (s?: string | null) => (s ? new Date(s).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '—');
-export const fmtDateTime = (s?: string | null) => (s ? `${fmtDate(s)} ${fmtTime(s)}` : '—');
+export const fmtTime = (s?: string | null) => (s ? new Date(s).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '\u2014');
+export const fmtDateTime = (s?: string | null) => (s ? `${fmtDate(s)} ${fmtTime(s)}` : '\u2014');
 export const todayStr = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const monthStr = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
 export const addDaysStr = (s: string, n: number) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
@@ -102,7 +102,7 @@ export function Async<T>({ state, children, empty }: { state: { data: T | null; 
 }
 
 export const Btn = ({ kind = 'default', busy, ...p }: React.ButtonHTMLAttributes<HTMLButtonElement> & { kind?: 'primary' | 'default' | 'danger' | 'ghost'; busy?: boolean }) => (
-  <button {...p} className={`btn ${kind} ${p.className ?? ''}`} disabled={p.disabled || busy}>{busy ? '…' : p.children}</button>
+  <button {...p} className={`btn ${kind} ${p.className ?? ''}`} disabled={p.disabled || busy}>{busy ? '...' : p.children}</button>
 );
 
 export function Tabs({ tabs, value, onChange }: { tabs: { key: string; label: ReactNode }[]; value: string; onChange: (k: string) => void }) {
@@ -128,7 +128,7 @@ export function Table<T extends Record<string, any>>({ cols, rows, onRow, empty 
   const shown = q ? rows.filter((r) => JSON.stringify(r).toLowerCase().includes(q.toLowerCase())) : rows;
   return (
     <div>
-      {search && <input className="input table-search" placeholder="Search…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search table" />}
+      {search && <input className="input table-search" placeholder="Search..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search table" />}
       {!shown.length ? <Empty>{empty}</Empty> : (
         <div className="table-wrap">
           <table className="table">
@@ -136,7 +136,7 @@ export function Table<T extends Record<string, any>>({ cols, rows, onRow, empty 
             <tbody>
               {shown.map((r, i) => (
                 <tr key={r[rowKey] ?? i} className={onRow ? 'click' : ''} onClick={() => onRow?.(r)}>
-                  {cols.map((c) => <td key={c.key} style={{ textAlign: c.align }}>{c.render ? c.render(r) : (r[c.key] ?? '—')}</td>)}
+                  {cols.map((c) => <td key={c.key} style={{ textAlign: c.align }}>{c.render ? c.render(r) : (r[c.key] ?? '\u2014')}</td>)}
                 </tr>
               ))}
             </tbody>
@@ -181,7 +181,7 @@ export function FormModal({ title, fields, initial = {}, submitLabel = 'Save', o
             {f.type !== 'checkbox' && <span>{f.label}{f.required && ' *'}</span>}
             {f.type === 'select' ? (
               <select className="input" value={v[f.name]} required={f.required} onChange={(e) => setV({ ...v, [f.name]: e.target.value })}>
-                <option value="">Select…</option>
+                <option value="">Select...</option>
                 {f.options?.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </select>
             ) : f.type === 'textarea' ? (
@@ -217,7 +217,7 @@ export function Confirm({ text, onYes, onClose, withReason }: { text: string; on
 }
 
 export const KV = ({ rows }: { rows: [string, ReactNode][] }) => (
-  <dl className="kv">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v ?? '—'}</dd></div>)}</dl>
+  <dl className="kv">{rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v ?? '\u2014'}</dd></div>)}</dl>
 );
 
 export const EmailNote = ({ emailed, email }: { emailed?: boolean; email?: string }) => (

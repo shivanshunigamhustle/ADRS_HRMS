@@ -176,7 +176,7 @@ async function main() {
   const mon = (() => { let d = addDays(t0, 9); while (dow(d) !== 1) d = addDays(d, 1); return d; })();
   await call('sneha@adrs.com', 'POST', '/leave', { typeId: (await prisma.leaveType.findUniqueOrThrow({ where: { code: 'CL' } })).id, fromDate: mon, toDate: addDays(mon, 3), reason: 'Family function', halfDay: false });
   await call('rahul@adrs.com', 'POST', '/reimbursements', { category: 'Travel', amount: 3200, description: 'Client site visit — cab and tolls' });
-  await call('tl@adrs.com', 'POST', '/leave', { typeId: (await prisma.leaveType.findUniqueOrThrow({ where: { code: 'CL' } })).id, fromDate: addDays(mon, 14), toDate: addDays(mon, 14), reason: 'Personal work', halfDay: false });
+  await call('tl@adrs.com', 'POST', '/leave', { typeId: (await prisma.leaveType.findUniqueOrThrow({ where: { code: 'CL' } })).id, fromDate: addDays(mon, 14), toDate: addDays(mon, 14), reason: 'Personal work', halfDay: false, convertToLwp: true });
   const nm = (await call('aman@adrs.com', 'GET', `/attendance/month?month=${LAST}`)).days.find((d: any) => d.status === 'NOT_MARKED');
   if (nm) await call('aman@adrs.com', 'POST', '/attendance/regularise', { date: nm.date, reason: 'Was at client location, forgot to check in' });
   server.close();

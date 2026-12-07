@@ -72,6 +72,22 @@ async function finishLogin(u: any, ip?: string) {
   return { accessToken: signAccess(u), refreshToken: signRefresh(u.id), user: await profile(u.id) };
 }
 
+router.post(
+  '/refresh',
+  h(async (req, res) => {
+    const { refreshToken } = z.object({ refreshToken: z.string().min(1) }).parse(req.body);
+    let userId: string;
+    try {
+      userId = verifyRefresh(refreshToken);
+    } catch {
+      throw new HttpError(401, 'Session expired');
+    }
+    const u = await prisma.user.findUnique({ where: { id: userId } });
+    if (!u || u.status !== 'ACTIVE') throw new HttpError(401, 'Session expired');
+    res.json({ accessToken: signAccess(u) });
+  }),
+);
+
 router.get('/me', auth, h(async (req, res) => res.json(await profile(me(req).userId))));
 
 router.post(

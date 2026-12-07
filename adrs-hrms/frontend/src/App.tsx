@@ -2,12 +2,12 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   LayoutDashboard, Sun, Clock, Plane, ListChecks, PencilLine, Table2, IndianRupee, Wallet, UserRound, Star, Laptop, DoorOpen, CheckCheck, Users, UsersRound, UserPlus,
   CalendarCheck, CalendarDays, Building2, Eye, Trophy, Boxes, LogOut, ShieldCheck, Network, GitBranch, SlidersHorizontal, ScrollText, HeartPulse, Contact, FileText, Megaphone,
-  LifeBuoy, BarChart3, Bell as BellIcon, Menu, Briefcase, Circle, Moon, SunMedium, Mail, ChevronDown, FolderKanban, Award, Gift, AlertTriangle, type LucideIcon,
+  LifeBuoy, BarChart3, Bell as BellIcon, Menu, Briefcase, Circle, Moon, SunMedium, Mail, ChevronDown, FolderKanban, Award, Gift, AlertTriangle, Search, Settings2, type LucideIcon,
 } from 'lucide-react';
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, type User } from './auth';
 import { api } from './api';
-import { Btn, Card, FormModal, Loading, Logo, fmtDateTime, useLoad } from './ui';
+import { Btn, Card, FormModal, Loading, Logo, Modal, fmtDateTime, useLoad } from './ui';
 import * as Me from './pages/Employee';
 import * as Hr from './pages/Hr';
 import * as Ad from './pages/Admin';
@@ -17,7 +17,7 @@ import * as It from './pages/It';
 
 const ICON: Record<string, LucideIcon> = {
   '/': LayoutDashboard, '/today': Sun, '/attendance': Clock, '/leave': Plane, '/tasks': ListChecks, '/worklogs': PencilLine, '/timesheets': Table2, '/payslips': IndianRupee, '/claims': Wallet,
-  '/profile': UserRound, '/performance': Star, '/assets': Laptop, '/exit': DoorOpen, '/approvals': CheckCheck, '/team': UsersRound, '/employees': Users, '/teams': Network, '/recruitment': UserPlus,
+  '/profile': UserRound, '/profile-settings': Settings2, '/performance': Star, '/assets': Laptop, '/exit': DoorOpen, '/approvals': CheckCheck, '/team': UsersRound, '/employees': Users, '/teams': Network, '/recruitment': UserPlus,
   '/attendance-admin': CalendarCheck, '/leave-admin': CalendarDays, '/payroll': IndianRupee, '/clients': Building2, '/oversight': Eye, '/hr-performance': Trophy, '/asset-register': Boxes, '/exits': DoorOpen,
   '/users': ShieldCheck, '/org': Building2, '/approval-matrix': GitBranch, '/settings': SlidersHorizontal, '/audit': ScrollText, '/health': HeartPulse, '/email-settings': Mail, '/projects': FolderKanban, '/skills': Award, '/referrals': Gift, '/resources': Contact, '/requests': UserPlus,
   '/client-timesheets': Table2, '/contracts': FileText, '/client-users': Users, '/directory': Contact, '/announcements': Megaphone, '/tickets': LifeBuoy, '/reports': BarChart3,
@@ -44,6 +44,7 @@ const ROUTES: RouteDef[] = [
   { path: '/payslips', label: 'Payslips & tax', group: 'My Pay', show: isEmp, el: <Me.Payslips /> },
   { path: '/claims', label: 'Claims & loans', group: 'My Pay', show: isEmp, el: <Me.Claims /> },
   { path: '/profile', label: 'My profile', group: 'Me', show: isEmp, el: <Me.Profile /> },
+  { path: '/profile-settings', label: 'Profile settings', group: 'Me', show: isEmp, el: <Me.ProfileSettings /> },
   { path: '/skills', label: 'Skills & certs', group: 'Me', show: (u) => isEmp(u) || ['SUPER_ADMIN', 'ADMIN_VIEWER', 'RECRUITER'].includes(u.role), el: <It.Skills /> },
   { path: '/referrals', label: 'Referrals', group: 'Me', show: isEmp, el: <It.Referrals /> },
   { path: '/performance', label: 'Performance', group: 'Me', show: isEmp, el: <Me.Performance /> },
@@ -95,6 +96,7 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
   const { logout } = useAuth();
   const [theme, toggleTheme] = useTheme();
   const [open, setOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc.pathname]);
   const visible = ROUTES.filter((r) => r.show(user));
@@ -104,9 +106,18 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
   const activeGroup = visible.filter((r) => r.path !== '/' && loc.pathname.startsWith(r.path)).sort((a, b) => b.path.length - a.path.length)[0]?.group;
   const isOpen = (g: string) => g === activeGroup || (openGroups[g] ?? ['Overview', 'My Work', 'Approvals'].includes(g));
   const toggleGroup = (g: string) => setOpenGroups((o) => { const n = { ...o, [g]: !isOpen(g) }; try { localStorage.setItem('navOpen', JSON.stringify(n)); } catch { /* storage blocked */ } return n; });
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const panelLabel = { admin: 'Admin panel', hr: 'HR panel', employee: 'Employee portal', client: 'Client portal' }[user.panel];
   return (
     <div className="shell">
+      <a className="skip-link" href="#main">Skip to main content</a>
+      {open && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Primary">
         <div className="brand"><Logo height={54} /></div>
         <nav className="nav">
@@ -124,6 +135,7 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
         <header className="topbar">
           <div className="row gap"><button className="icon-btn menu-btn" onClick={() => setOpen(!open)} aria-label="Menu"><Menu size={19} /></button><span className="muted">{panelLabel}{user.client ? ` · ${user.client.name}` : ''}</span></div>
           <div className="row gap">
+            <button className="icon-btn global-search-button" onClick={() => setSearchOpen(true)} aria-label="Search pages" title="Search pages (Ctrl+K)"><Search size={19} /><span>Search</span><kbd>Ctrl K</kbd></button>
             <button className="icon-btn" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} title="Toggle theme">{theme === 'light' ? <Moon size={19} /> : <SunMedium size={19} />}</button>
             <Bell />
             <div className="userchip">
@@ -136,10 +148,30 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
         {user.role === 'SUPER_ADMIN' && <EmailBanner />}
         <main className="content" id="main">{children}</main>
       </div>
+      {searchOpen && <GlobalSearch routes={visible} onClose={() => setSearchOpen(false)} />}
     </div>
   );
 }
 
+
+function GlobalSearch({ routes, onClose }: { routes: RouteDef[]; onClose: () => void }) {
+  const [q, setQ] = useState('');
+  const nav = useNavigate();
+  const people = useLoad(() => q.trim().length >= 2 ? api.get<any[]>(`/directory?q=${encodeURIComponent(q.trim())}`) : Promise.resolve([]), [q]);
+  const needle = q.trim().toLowerCase();
+  const pages = needle ? routes.filter((route) => `${route.label} ${route.group}`.toLowerCase().includes(needle)) : routes.filter((route) => route.path !== '/').slice(0, 8);
+  useEffect(() => { const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, [onClose]);
+  const open = (path: string) => { nav(path); onClose(); };
+  return (
+    <Modal title="Search ADRS HRMS" onClose={onClose}>
+      <label className="field"><span>Pages or people</span><input className="input global-search-input" autoFocus value={q} onChange={(event) => setQ(event.target.value)} placeholder="Search pages or colleagues..." /></label>
+      <div className="search-results">
+        {pages.length > 0 && <><h3>Pages</h3>{pages.map((route) => (<button key={route.path} type="button" className="search-result" onClick={() => open(route.path)}><span>{route.label}</span><small>{route.group}</small></button>))}</>}
+        {needle.length >= 2 && <><h3>People</h3>{people.loading ? <div className="muted">Searching...</div> : (people.data ?? []).slice(0, 8).map((person) => (<button key={person.id} type="button" className="search-result" onClick={() => open('/directory')}><span>{person.name}</span><small>{person.designation} - {person.department}</small></button>))}{people.data?.length === 0 && <div className="muted">No people found.</div>}</>}
+      </div>
+    </Modal>
+  );
+}
 function EmailBanner() {
   const s = useLoad(() => api.get<{ configured: boolean }>('/admin/email-status'), []);
   if (!s.data || s.data.configured) return null;
