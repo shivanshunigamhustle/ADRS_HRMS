@@ -1,4 +1,5 @@
-const BASE = (import.meta.env.VITE_API_URL || '') + '/api/v1';
+const rawApi = (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/$/, '');
+const BASE = rawApi ? (rawApi.endsWith('/api/v1') ? rawApi : rawApi + '/api/v1') : '/api/v1';
 const store = {
   get: (k: string) => { try { return sessionStorage.getItem(k); } catch { return null; } },
   set: (k: string, v: string | null) => { try { v === null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, v); } catch { /* storage blocked */ } },
