@@ -40,6 +40,7 @@ app.use((req, res, next) => {
 });
 
 app.get('/api/health', (_q, res) => res.json({ status: 'ok' }));
+app.get('/api/v1/health', (_q, res) => res.json({ status: 'ok' }));
 const api = express.Router();
 api.use('/auth', authRouter);
 for (const r of [employees, leave, attendance, work, payroll, clients, comms, admin, extra, reports, itmod]) api.use(r);
