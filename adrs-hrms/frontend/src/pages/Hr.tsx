@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import {
-  Async, Badge, Btn, Card, Confirm, Empty, EmailNote, FormModal, KV, Modal, PageHeader, Stat, Table, Tabs, addDaysStr, fmtDate, fmtDateTime, fmtTime, inr, monthStr, title, todayStr, useAction, useLoad, useToast,
+  Async, Badge, Btn, Card, Confirm, DateInput, Empty, EmailNote, FormModal, KV, Modal, PageHeader, Stat, Table, Tabs, addDaysStr, fmtDate, fmtDateTime, fmtTime, inr, monthStr, title, todayStr, useAction, useLoad, useToast,
 } from '../ui';
 import { UploadModal } from './Employee';
 
@@ -168,7 +168,7 @@ export function AttendanceAdmin() {
       <PageHeader title="Attendance administration" sub="Daily register, manual corrections and month-end closure" />
       <Tabs tabs={[{ key: 'register', label: 'Daily register' }, { key: 'closure', label: 'Month closure' }]} value={tab} onChange={setTab} />
       {tab === 'register' ? (
-        <Card title="Register" actions={<><input className="input inline" type="date" value={date} onChange={(e) => setDate(e.target.value)} />{['SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC'].includes(user!.role) && <Btn onClick={() => setManual(true)}>Manual correction</Btn>}</>} pad={false}>
+        <Card title="Register" actions={<><DateInput className="input inline" value={date} onChange={setDate} />{['SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC'].includes(user!.role) && <Btn onClick={() => setManual(true)}>Manual correction</Btn>}</>} pad={false}>
           <Async state={s}>{(rows) => <><div className="row gap wrap" style={{ padding: '10px 18px' }}>{['PRESENT', 'ON_LEAVE', 'NOT_MARKED'].map((k) => <Badge key={k} v={k} text={`${title(k)}: ${rows.filter((r) => r.status === k).length}`} />)}</div>
             <Table search cols={[{ key: 'empCode', label: 'ID' }, { key: 'name', label: 'Name' }, { key: 'department', label: 'Department' }, { key: 'status', label: 'Status', render: (r: any) => <Badge v={r.status} /> }, { key: 'firstIn', label: 'In', render: (r: any) => fmtTime(r.firstIn) }, { key: 'lastOut', label: 'Out', render: (r: any) => fmtTime(r.lastOut) }, { key: 'hours', label: 'Hours' }, { key: 'workMode', label: 'Mode', render: (r: any) => title(r.workMode) }, { key: 'source', label: 'Source', render: (r: any) => r.source ? title(r.source) : '—' }]} rows={rows} rowKey="empId" /></>}</Async>
         </Card>
@@ -268,10 +268,11 @@ function RunDetail({ id, onClose }: { id: string; onClose: () => void }) {
               {writer && r.status === 'FINANCE_APPROVED' && <Btn busy={busy} kind="primary" onClick={() => act('release', 'Payslips released')}>Release payslips</Btn>}
               {['APPROVED', 'FINANCE_APPROVED', 'RELEASED'].includes(r.status) && <Btn onClick={() => run(() => api.download(`/payroll/runs/${id}/bank-file`, `bank-advice-${r.period}.csv`))}>Bank file</Btn>}
               {['pf', 'esi', 'pt', 'tds'].map((k) => r.payslips.length > 0 && <Btn key={k} onClick={() => run(() => api.download(`/payroll/runs/${id}/statutory?kind=${k}`, `${k}-${r.period}.csv`))}>{k.toUpperCase()}</Btn>)}
+              {r.payslips.length > 0 && <Btn onClick={() => run(async () => { for (const p of r.payslips) { await api.download(`/payroll/payslips/${p.id}/pdf`, `payslip-${r.period}-${p.employee.empCode}.pdf`); await new Promise((res) => setTimeout(res, 150)); } })}>Download all payslips (PDF)</Btn>}
             </div>
             {r.warnings.length > 0 && <div className="alert warn mt"><b>{r.warnings.length} warning(s)</b><ul style={{ margin: '6px 0 0 18px' }}>{r.warnings.map((w: string) => <li key={w}>{w}</li>)}</ul></div>}
             {!r.payslips.length ? <Empty>No payslips yet. Attendance for {r.period} must be locked, then compute the preview.</Empty> : (
-              <Table cols={[{ key: 'e', label: 'Employee', render: (p: any) => `${p.employee.name} (${p.employee.empCode})` }, { key: 'paidDays', label: 'Paid days' }, { key: 'lopDays', label: 'LOP' }, { key: 'gross', label: 'Gross', align: 'right', render: (p: any) => inr(p.gross) }, { key: 'ded', label: 'Deductions', align: 'right', render: (p: any) => inr(p.totalDed) }, { key: 'tds', label: 'TDS', align: 'right', render: (p: any) => inr(p.tds) }, { key: 'net', label: 'Net', align: 'right', render: (p: any) => <b>{inr(p.net)}</b> }]} rows={r.payslips} />
+              <Table cols={[{ key: 'e', label: 'Employee', render: (p: any) => `${p.employee.name} (${p.employee.empCode})` }, { key: 'paidDays', label: 'Paid days' }, { key: 'lopDays', label: 'LOP' }, { key: 'gross', label: 'Gross', align: 'right', render: (p: any) => inr(p.gross) }, { key: 'ded', label: 'Deductions', align: 'right', render: (p: any) => inr(p.totalDed) }, { key: 'tds', label: 'TDS', align: 'right', render: (p: any) => inr(p.tds) }, { key: 'net', label: 'Net', align: 'right', render: (p: any) => <b>{inr(p.net)}</b> }, { key: 'pdf', label: 'Payslip (PDF)', render: (p: any) => <Btn className="sm" kind="primary" onClick={() => run(() => api.download(`/payroll/payslips/${p.id}/pdf`, `payslip-${r.period}-${p.employee.empCode}.pdf`))}>Download PDF</Btn> }]} rows={r.payslips} />
             )}
           </>
         );
@@ -372,7 +373,7 @@ export function Oversight() {
   const s = useLoad(() => api.get<any[]>(`/worklogs/compliance?from=${from}&to=${addDaysStr(todayStr(), -1)}`), [from]);
   return (
     <>
-      <PageHeader title="Work-log & task oversight" sub="Submission compliance, hours vs attendance and missing logs" actions={<input className="input inline" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />} />
+      <PageHeader title="Work-log & task oversight" sub="Submission compliance, hours vs attendance and missing logs" actions={<DateInput className="input inline" value={from} onChange={setFrom} />} />
       <Card pad={false}><Async state={s} empty="No data.">{(rows) => <Table search rowKey="empId" cols={[{ key: 'name', label: 'Employee', render: (r: any) => <b>{r.name}</b> }, { key: 'presentDays', label: 'Days present' }, { key: 'loggedDays', label: 'Days logged' }, { key: 'missingDays', label: 'Missing', render: (r: any) => r.missingDays ? <Badge v="BLOCKED" text={String(r.missingDays)} /> : <Badge v="APPROVED" text="0" /> }, { key: 'hoursLogged', label: 'Hours logged' }, { key: 'hoursAttendance', label: 'Attendance hours', render: (r: any) => Math.round(r.hoursAttendance * 10) / 10 }, { key: 'm', label: 'Missing dates', render: (r: any) => r.missing.slice(0, 4).map((d: string) => fmtDate(d)).join(', ') }]} rows={rows} />}</Async></Card>
     </>
   );

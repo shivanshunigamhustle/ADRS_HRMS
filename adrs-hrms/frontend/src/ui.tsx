@@ -1,5 +1,6 @@
-import { Inbox, X } from 'lucide-react';
+import { Calendar, Inbox, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 // ---------- formatting ----------
 export const inr = (n?: number | null) => (n == null ? '\u2014' : '\u20B9' + n.toLocaleString('en-IN', { maximumFractionDigits: 2 }));
@@ -111,13 +112,14 @@ export function Tabs({ tabs, value, onChange }: { tabs: { key: string; label: Re
 
 export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
-  return (
+  return createPortal(
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''}`} role="dialog" aria-modal="true" aria-label={title}>
         <header><h3>{title}</h3><button className="icon-btn" onClick={onClose} aria-label="Close"><X size={18} /></button></header>
         <div className="modal-body">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -143,6 +145,66 @@ export function Table<T extends Record<string, any>>({ cols, rows, onRow, empty 
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+const toDisplayDate = (iso?: string | null) => {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+};
+const toIsoDate = (disp: string) => {
+  const m = disp.trim().match(/^(\d{2})[/-](\d{2})[/-](\d{4})$/);
+  if (!m) return null;
+  const dd = Number(m[1]), mm = Number(m[2]), yy = Number(m[3]);
+  if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+  const dt = new Date(Date.UTC(yy, mm - 1, dd));
+  if (dt.getUTCFullYear() !== yy || dt.getUTCMonth() !== mm - 1 || dt.getUTCDate() !== dd) return null;
+  return `${m[3]}-${m[2]}-${m[1]}`;
+};
+
+/** Date input displaying and accepting DD/MM/YYYY while keeping YYYY-MM-DD state values. */
+export function DateInput({ value, onChange, className = 'input', required, ariaLabel, min, max }: {
+  value?: string | null; onChange: (iso: string) => void; className?: string; required?: boolean; ariaLabel?: string; min?: string; max?: string;
+}) {
+  const [text, setText] = useState(() => toDisplayDate(value));
+  const nativeRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { setText(toDisplayDate(value)); }, [value]);
+  const handleText = (next: string) => {
+    setText(next);
+    if (!next.trim()) { onChange(''); return; }
+    const iso = toIsoDate(next);
+    if (iso) onChange(iso);
+  };
+  return (
+    <div className={`date-wrap ${className}`}>
+      <input
+        type="text"
+        inputMode="numeric"
+        placeholder="dd/mm/yyyy"
+        pattern="\d{2}/\d{2}/\d{4}"
+        title="DD/MM/YYYY"
+        required={required}
+        aria-label={ariaLabel}
+        value={text}
+        onChange={(e) => handleText(e.target.value)}
+        onBlur={() => { if (text.trim() && !toIsoDate(text)) setText(toDisplayDate(value)); }}
+      />
+      <span className="date-cal-btn" aria-hidden="true">
+        <Calendar size={15} />
+        <input
+          ref={nativeRef}
+          type="date"
+          className="date-native"
+          tabIndex={-1}
+          value={value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : ''}
+          min={min}
+          max={max}
+          onChange={(e) => onChange(e.target.value)}
+          onClick={() => nativeRef.current?.showPicker?.()}
+        />
+      </span>
     </div>
   );
 }
@@ -188,6 +250,8 @@ export function FormModal({ title, fields, initial = {}, submitLabel = 'Save', o
               <textarea className="input" rows={3} value={v[f.name]} required={f.required} placeholder={f.placeholder} onChange={(e) => setV({ ...v, [f.name]: e.target.value })} />
             ) : f.type === 'checkbox' ? (
               <><input type="checkbox" checked={!!v[f.name]} onChange={(e) => setV({ ...v, [f.name]: e.target.checked })} /><span>{f.label}</span></>
+            ) : f.type === 'date' ? (
+              <DateInput value={v[f.name]} required={f.required} onChange={(iso) => setV({ ...v, [f.name]: iso })} />
             ) : (
               <input className="input" type={f.type ?? 'text'} step={f.step} value={v[f.name]} required={f.required} placeholder={f.placeholder} onChange={(e) => setV({ ...v, [f.name]: e.target.value })} />
             )}

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../api';
 import { useAuth } from '../auth';
 import {
-  Async, Badge, Btn, Card, Confirm, Empty, FormModal, KV, Modal, PageHeader, Stat, Table, Tabs, addDaysStr, fmtDate, fmtDateTime, fmtTime, inr, monthStr, title, todayStr, useAction, useLoad, useToast,
+  Async, Badge, Btn, Card, Confirm, DateInput, Empty, FormModal, KV, Modal, PageHeader, Stat, Table, Tabs, addDaysStr, fmtDate, fmtDateTime, fmtTime, inr, monthStr, title, todayStr, useAction, useLoad, useToast,
 } from '../ui';
 
 // ================= Today (daily cycle, Spec 5.8) =================
@@ -250,7 +250,7 @@ export function WorkLogs() {
   const days = [...byDate.keys()].sort().reverse();
   return (
     <>
-      <PageHeader title="My work logs" sub="Log each working day, submit for your Team Lead's review. Entries older than 3 days need L1→L2 approval." actions={<><input className="input inline" type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="From date" /><Btn kind="primary" onClick={() => setForm({ date: prompt('Date (YYYY-MM-DD)', todayStr()) ?? '' })}>Add entry for a date</Btn></>} />
+      <PageHeader title="My work logs" sub="Log each working day, submit for your Team Lead's review. Entries older than 3 days need L1→L2 approval." actions={<><DateInput className="input inline" value={from} onChange={setFrom} ariaLabel="From date" /><Btn kind="primary" onClick={() => setForm({ date: prompt('Date (YYYY-MM-DD)', todayStr()) ?? '' })}>Add entry for a date</Btn></>} />
       <Async state={s} empty="No work logs in this period.">{() => <div className="grid">{days.map((d) => {
         const ls = byDate.get(d)!;
         const editable = ls.some((l) => ['DRAFT', 'RETURNED'].includes(l.status));
@@ -394,7 +394,7 @@ function UploadModal({ onClose, onDone, empId = 'me' }: { onClose: () => void; o
       <div className="grid">
         <label className="field"><span>Type</span><select className="input" value={type} onChange={(e) => setType(e.target.value)}>{['ID_PROOF', 'ADDRESS_PROOF', 'EDUCATION', 'EXPERIENCE', 'OFFER_LETTER', 'APPOINTMENT_LETTER', 'CERTIFICATION', 'OTHER'].map((x) => <option key={x} value={x}>{title(x)}</option>)}</select></label>
         <label className="field"><span>File (PDF, image, Word, Excel · max 5 MB)</span><input className="input" type="file" accept=".pdf,.png,.jpg,.jpeg,.doc,.docx,.xlsx" onChange={(e) => setFile(e.target.files?.[0] ?? null)} /></label>
-        <label className="field"><span>Expiry date (optional)</span><input className="input" type="date" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></label>
+        <label className="field"><span>Expiry date (optional)</span><DateInput value={expiry} onChange={setExpiry} /></label>
         <div className="modal-actions"><Btn onClick={onClose}>Cancel</Btn><Btn kind="primary" busy={busy} disabled={!file} onClick={async () => { const f = new FormData(); f.append('type', type); f.append('expiry', expiry); f.append('file', file!); const r = await run(() => api.upload(`/employees/${empId}/documents`, f), 'Uploaded'); if (r) { onDone(); onClose(); } }}>Upload</Btn></div>
       </div>
     </Modal>

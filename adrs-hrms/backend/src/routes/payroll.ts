@@ -1,7 +1,13 @@
 // Payroll engine, payslips, loans & reimbursements (Spec 6.6, 5.4)
 import { Router } from 'express';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
+
+const LOGO_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/logo.png');
+const LOGO_PNG = fs.existsSync(LOGO_PATH) ? fs.readFileSync(LOGO_PATH) : null;
 import { z } from 'zod';
 import {
   prisma, h, bad, forbidden, notFound, R, audit, decrypt, mask, settings, daysInMonth, monthRange, fyOf, notifyEmp, notifyRole, today,
@@ -316,6 +322,81 @@ async function ownSlip(empId: string, period: string) {
   if (!p) throw notFound('Payslip not available');
   return p;
 }
+
+function renderPayslipPdf(doc: PDFKit.PDFDocument, p: any, s: any, y: { earnings: Record<string, number>; deductions: Record<string, number> }) {
+  const e = p.employee;
+  const earnings = JSON.parse(p.earnings) as { name: string; amount: number }[];
+  const deductions = JSON.parse(p.deductions) as { name: string; amount: number }[];
+  const employer = JSON.parse(p.employer) as { name: string; amount: number }[];
+  const inrFmt = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  doc.save().rotate(-30, { origin: [300, 420] }).fillColor('#eeeeee').fontSize(60).text(e.empCode, 110, 400, { lineBreak: false }).restore();
+  doc.roundedRect(40, 36, 515, 58, 6).fill('#1e2a4a');
+  if (LOGO_PNG) doc.image(LOGO_PNG, 54, 47, { height: 36 });
+  doc.fillColor('#ffffff').fontSize(14).font('Helvetica-Bold').text(s.companyName, LOGO_PNG ? 185 : 54, 46, { width: LOGO_PNG ? 355 : 486, align: LOGO_PNG ? 'right' : 'left' });
+  doc.fontSize(8.5).font('Helvetica').fillColor('#cfd8ef').text(s.companyAddress, LOGO_PNG ? 185 : 54, 66, { width: LOGO_PNG ? 355 : 486, align: LOGO_PNG ? 'right' : 'left' });
+  doc.fontSize(13).fillColor('#111').font('Helvetica-Bold').text(`Payslip - ${p.period}`, 40, 108);
+  doc.moveDown(0.5).font('Helvetica').fontSize(9).fillColor('#111');
+  const info: [string, string][] = [
+    ['Employee ID', e.empCode], ['Name', e.name], ['Designation', e.designation?.name ?? '-'], ['Department', e.department?.name ?? '-'],
+    ['Date of Joining', e.doj], ['Location', e.location], ['PAN', mask(e.pan) ?? '-'], ['UAN', e.uan ?? '-'],
+    ['Bank A/c', mask(e.accountNo) ?? '-'], ['Paid / LOP Days', `${p.paidDays} / ${p.lopDays}`],
+  ];
+  let y0 = doc.y;
+  info.forEach(([k, v], i) => {
+    const x = i % 2 === 0 ? 40 : 300;
+    if (i % 2 === 0 && i) y0 += 14;
+    doc.font('Helvetica-Bold').text(k + ':', x, y0, { continued: true, width: 250 }).font('Helvetica').text('  ' + v);
+  });
+  doc.y = y0 + 24;
+  const tableTop = doc.y;
+  doc.rect(40, tableTop, 515, 16).fill('#f0f2f5').fillColor('#111').font('Helvetica-Bold');
+  doc.text('Earnings', 46, tableTop + 4).text('Amount (INR)', 190, tableTop + 4, { width: 80, align: 'right' }).text('YTD', 275, tableTop + 4, { width: 0 });
+  doc.text('Deductions', 300, tableTop + 4).text('Amount (INR)', 475, tableTop + 4, { width: 75, align: 'right' });
+  doc.font('Helvetica');
+  const n = Math.max(earnings.length, deductions.length);
+  for (let i = 0; i < n; i++) {
+    const yy = tableTop + 22 + i * 14;
+    if (earnings[i]) { doc.text(earnings[i].name, 46, yy, { width: 140 }).text(inrFmt(earnings[i].amount), 190, yy, { width: 80, align: 'right' }); }
+    if (deductions[i]) { doc.text(deductions[i].name, 300, yy, { width: 170 }).text(inrFmt(deductions[i].amount), 475, yy, { width: 75, align: 'right' }); }
+  }
+  let yy = tableTop + 22 + n * 14 + 4;
+  doc.moveTo(40, yy).lineTo(555, yy).stroke('#999');
+  doc.font('Helvetica-Bold').text('Gross Earnings', 46, yy + 5).text(inrFmt(p.gross), 190, yy + 5, { width: 80, align: 'right' });
+  doc.text('Total Deductions', 300, yy + 5).text(inrFmt(p.totalDed), 475, yy + 5, { width: 75, align: 'right' });
+  yy += 28;
+  doc.fontSize(12).text(`Net Pay: INR ${inrFmt(p.net)}`, 46, yy);
+  doc.fontSize(9).font('Helvetica').text(rupeesInWords(p.net), 46, yy + 18);
+  yy += 40;
+  doc.font('Helvetica-Bold').text('Year-to-date (FY)', 46, yy);
+  doc.font('Helvetica').text(`Earnings: INR ${inrFmt(Object.values(y.earnings).reduce((a, b) => a + b, 0))}    Deductions: INR ${inrFmt(Object.values(y.deductions).reduce((a, b) => a + b, 0))}`, 46, yy + 14);
+  yy += 36;
+  doc.font('Helvetica-Bold').text('Employer contributions (informational)', 46, yy);
+  doc.font('Helvetica').text(employer.map((x) => `${x.name}: ${inrFmt(x.amount)}`).join('   |   '), 46, yy + 14, { width: 500 });
+  const code = crypto.createHash('sha256').update(`${p.id}|${p.net}|${p.period}`).digest('hex').slice(0, 16).toUpperCase();
+  doc.fontSize(8).fillColor('#666').text(`This is a system-generated payslip and does not require a signature. Confidential - for the named employee only.   Verification code: ${code}`, 40, 770, { width: 515 });
+}
+
+async function sendPayslipPdf(res: import('express').Response, p: any, st: any, y: { earnings: Record<string, number>; deductions: Record<string, number> }) {
+  const e = p.employee;
+  const pw = st.payslipPasswordProtect && e.dob ? e.dob.split('-').reverse().join('') : undefined; // DDMMYYYY
+  const doc = new PDFDocument({
+    size: 'A4',
+    margin: 40,
+    ...(pw ? { userPassword: pw, ownerPassword: crypto.randomUUID(), permissions: { printing: 'highResolution', copying: false, modifying: false } } : {}),
+  });
+  const buf = await new Promise<Buffer>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    doc.on('data', (c) => chunks.push(c));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+    renderPayslipPdf(doc, p, st, y);
+    doc.end();
+  });
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="payslip-${p.period}-${e.empCode}.pdf"`);
+  res.send(buf);
+}
+
 router.get(
   '/me/payslips',
   h(async (req, res) => {
@@ -337,67 +418,25 @@ router.get(
     const u = me(req);
     const empId = meEmp(req);
     const p = await ownSlip(empId, req.params.period);
-    const s = (await settings()) as any;
+    const st = (await settings()) as any;
     const y = await ytd(empId, p.period);
     await audit(u, 'PAYSLIP_DOWNLOAD', 'Payslip', p.id, undefined, undefined, req.ip);
-    const e = p.employee;
-    const pw = s.payslipPasswordProtect && e.dob ? e.dob.split('-').reverse().join('') : undefined; // DDMMYYYY
-    const doc = new PDFDocument({ size: 'A4', margin: 40, ...(pw ? { userPassword: pw, ownerPassword: crypto.randomUUID(), permissions: { printing: 'highResolution', copying: false, modifying: false } } : {}) });
-    res.setHeader('Content-Type', 'application/pdf');
-    res.setHeader('Content-Disposition', `attachment; filename="payslip-${p.period}.pdf"`);
-    doc.pipe(res);
-    const earnings = JSON.parse(p.earnings) as { name: string; amount: number }[];
-    const deductions = JSON.parse(p.deductions) as { name: string; amount: number }[];
-    const employer = JSON.parse(p.employer) as { name: string; amount: number }[];
-    const inr = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    // watermark with employee id
-    doc.save().rotate(-30, { origin: [300, 420] }).fillColor('#eeeeee').fontSize(60).text(e.empCode, 110, 400, { lineBreak: false }).restore();
-    doc.fillColor('#111').fontSize(18).font('Helvetica-Bold').text(s.companyName, { align: 'left' });
-    doc.fontSize(9).font('Helvetica').fillColor('#555').text(s.companyAddress);
-    doc.moveDown(0.5).fontSize(13).fillColor('#111').font('Helvetica-Bold').text(`Payslip — ${p.period}`);
-    doc.moveDown(0.5).font('Helvetica').fontSize(9).fillColor('#111');
-    const info: [string, string][] = [
-      ['Employee ID', e.empCode], ['Name', e.name], ['Designation', e.designation?.name ?? '-'], ['Department', e.department?.name ?? '-'],
-      ['Date of Joining', e.doj], ['Location', e.location], ['PAN', mask(e.pan) ?? '-'], ['UAN', e.uan ?? '-'],
-      ['Bank A/c', mask(e.accountNo) ?? '-'], ['Paid / LOP Days', `${p.paidDays} / ${p.lopDays}`],
-    ];
-    let y0 = doc.y;
-    info.forEach(([k, v], i) => {
-      const x = i % 2 === 0 ? 40 : 300;
-      if (i % 2 === 0 && i) y0 += 14;
-      doc.font('Helvetica-Bold').text(k + ':', x, y0, { continued: true, width: 250 }).font('Helvetica').text('  ' + v);
-    });
-    doc.y = y0 + 24;
-    const tableTop = doc.y;
-    doc.rect(40, tableTop, 515, 16).fill('#f0f2f5').fillColor('#111').font('Helvetica-Bold');
-    doc.text('Earnings', 46, tableTop + 4).text('Amount (INR)', 190, tableTop + 4, { width: 80, align: 'right' }).text('YTD', 275, tableTop + 4, { width: 0 });
-    doc.text('Deductions', 300, tableTop + 4).text('Amount (INR)', 475, tableTop + 4, { width: 75, align: 'right' });
-    doc.font('Helvetica');
-    const n = Math.max(earnings.length, deductions.length);
-    for (let i = 0; i < n; i++) {
-      const yy = tableTop + 22 + i * 14;
-      if (earnings[i]) { doc.text(earnings[i].name, 46, yy, { width: 140 }).text(inr(earnings[i].amount), 190, yy, { width: 80, align: 'right' }); }
-      if (deductions[i]) { doc.text(deductions[i].name, 300, yy, { width: 170 }).text(inr(deductions[i].amount), 475, yy, { width: 75, align: 'right' }); }
-    }
-    let yy = tableTop + 22 + n * 14 + 4;
-    doc.moveTo(40, yy).lineTo(555, yy).stroke('#999');
-    doc.font('Helvetica-Bold').text('Gross Earnings', 46, yy + 5).text(inr(p.gross), 190, yy + 5, { width: 80, align: 'right' });
-    doc.text('Total Deductions', 300, yy + 5).text(inr(p.totalDed), 475, yy + 5, { width: 75, align: 'right' });
-    yy += 28;
-    doc.fontSize(12).text(`Net Pay: INR ${inr(p.net)}`, 46, yy);
-    doc.fontSize(9).font('Helvetica').text(rupeesInWords(p.net), 46, yy + 18);
-    yy += 40;
-    doc.font('Helvetica-Bold').text('Year-to-date (FY)', 46, yy);
-    doc.font('Helvetica').text(`Earnings: INR ${inr(Object.values(y.earnings).reduce((a, b) => a + b, 0))}    Deductions: INR ${inr(Object.values(y.deductions).reduce((a, b) => a + b, 0))}`, 46, yy + 14);
-    yy += 36;
-    doc.font('Helvetica-Bold').text('Employer contributions (informational)', 46, yy);
-    doc.font('Helvetica').text(employer.map((x) => `${x.name}: ${inr(x.amount)}`).join('   |   '), 46, yy + 14, { width: 500 });
-    const code = crypto.createHash('sha256').update(`${p.id}|${p.net}|${p.period}`).digest('hex').slice(0, 16).toUpperCase();
-    doc.fontSize(8).fillColor('#666').text(`This is a system-generated payslip and does not require a signature. Confidential — for the named employee only.   Verification code: ${code}`, 40, 770, { width: 515 });
-    doc.end();
+    await sendPayslipPdf(res, p, st, y);
   }),
 );
 
+router.get(
+  '/payroll/payslips/:id/pdf',
+  requireRoles(...R.PAYROLL),
+  h(async (req, res) => {
+    const p = await prisma.payslip.findUnique({ where: { id: req.params.id }, include: { employee: { include: { department: true, designation: true } }, run: true } });
+    if (!p) throw notFound('Payslip not found');
+    const st = (await settings()) as any;
+    const y = await ytd(p.empId, p.period);
+    await audit(me(req), 'PAYSLIP_DOWNLOAD', 'Payslip', p.id, undefined, undefined, req.ip);
+    await sendPayslipPdf(res, p, st, y);
+  }),
+);
 router.get(
   '/me/tax-summary',
   h(async (req, res) => {

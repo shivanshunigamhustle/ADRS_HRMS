@@ -233,7 +233,7 @@ function Login() {
         <small style={{ opacity: .7 }}>Confidential — authorised users only</small>
       </div>
       <div className="login-form">
-        {status.loading ? <Loading /> : status.error ? <div className="alert bad">Cannot reach the server. Is the API running on port 4000?</div> : (
+        {status.loading ? <Loading /> : status.error ? <div className="alert bad">Cannot reach the server. Is the API running on port 4000? <button className="btn" type="button" style={{ marginLeft: 8 }} onClick={status.reload}>Retry</button><div className="muted" style={{ marginTop: 6, fontSize: 12 }}>{status.error}</div></div> : (
           <form className="login-card" onSubmit={submit}>
             <div><h1>{first ? 'Set up ADRS HRMS' : 'Sign in'}</h1><p className="muted">{first ? 'Create the first Super Admin account. This screen appears only once.' : 'Use your ADRS work account.'}</p></div>
             {first && <label className="field"><span>Company name</span><input className="input" required value={company} onChange={(e) => setCompany(e.target.value)} autoFocus /></label>}
