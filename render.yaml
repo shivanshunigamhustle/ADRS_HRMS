@@ -20,9 +20,9 @@ services:
       - key: FIELD_KEY
         generateValue: true
       - key: CORS_ORIGIN
-        value: https://adrs-hrms.onrender.com
+        value: https://adrs-hrms-df5r.onrender.com
       - key: APP_URL
-        value: https://adrs-hrms.onrender.com
+        value: https://adrs-hrms-df5r.onrender.com
       - key: SMTP_HOST
         value: smtp.gmail.com
       - key: SMTP_PORT
