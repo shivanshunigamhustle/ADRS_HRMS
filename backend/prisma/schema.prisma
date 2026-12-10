@@ -1,5 +1,5 @@
 // ADRS HRMS data model (Spec §7).
-// Dev uses SQLite. For production switch provider to "postgresql" and DATABASE_URL to a Postgres URL.
+// Dev uses SQLite. Production uses PostgreSQL (set DATABASE_URL env var on Render).
 // Date-only fields are stored as "YYYY-MM-DD" strings; JSON blobs are stored as JSON strings
 // so the same schema works on both providers.
 
@@ -8,7 +8,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = env("DB_PROVIDER")
   url      = env("DATABASE_URL")
 }
 
