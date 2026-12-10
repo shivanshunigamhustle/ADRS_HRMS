@@ -1,0 +1,70 @@
+import express, { type ErrorRequestHandler } from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import { ZodError } from 'zod';
+import { prisma, HttpError, audit } from './core.js';
+import { refreshCustomRoles } from './core.js';
+import { startJobs } from './jobs.js';
+import { loadSmtpFromDb } from './routes/admin.js';
+import './routes/leave.js'; // registers approval handlers
+import { router as authRouter } from './routes/auth.js';
+import { router as employees } from './routes/employees.js';
+import { router as leave } from './routes/leave.js';
+import { router as attendance } from './routes/attendance.js';
+import { router as work } from './routes/work.js';
+import { router as payroll } from './routes/payroll.js';
+import { router as clients } from './routes/clients.js';
+import { router as comms } from './routes/comms.js';
+import { router as admin } from './routes/admin.js';
+import { router as extra } from './routes/extra.js';
+import { router as reports } from './routes/reports.js';
+import { router as itmod } from './routes/it.js';
+import { router as features } from './routes/features.js';
+
+if (process.env.NODE_ENV === 'production' && (/change-me|dev-only/.test(process.env.JWT_SECRET || '') || (process.env.FIELD_KEY || '').length !== 64))
+  throw new Error('Refusing to start: set real JWT_SECRET and a 64-hex-char FIELD_KEY');
+
+export const app = express();
+app.set('trust proxy', 1);
+app.use(helmet());
+app.use(cors({ origin: (process.env.CORS_ORIGIN || 'http://localhost:5173').split(','), credentials: true }));
+app.use(express.json({ limit: '1mb' }));
+
+// Generic audit of every mutating call (who / what / when / from where) — Spec 9 & AD-11
+app.use((req, res, next) => {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+  res.on('finish', () => {
+    if (req.path.startsWith('/api/v1/auth/login')) return; // logged explicitly
+    const u = req.user;
+    audit({ userId: u?.userId, email: u?.email }, `${req.method} ${req.path}`, 'HTTP', String(res.statusCode), undefined, undefined, req.ip).catch(() => undefined);
+  });
+  next();
+});
+
+app.get('/api/health', (_q, res) => res.json({ status: 'ok' }));
+const api = express.Router();
+api.use('/auth', authRouter);
+for (const r of [employees, leave, attendance, work, payroll, clients, comms, admin, extra, reports, itmod, features]) api.use(r);
+app.use('/api/v1', api);
+
+app.use((_q, res) => res.status(404).json({ error: 'Not found' }));
+const onError: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err instanceof ZodError) return res.status(400).json({ error: err.issues.map((i) => `${i.path.join('.') || 'input'}: ${i.message}`).join('; ') });
+  if (err instanceof HttpError) return res.status(err.status).json({ error: err.message });
+  if (err?.code === 'P2002') return res.status(409).json({ error: 'Duplicate value: a record with the same unique field already exists' });
+  if (err?.code === 'P2025') return res.status(404).json({ error: 'Record not found' });
+  console.error(err);
+  res.status(500).json({ error: 'Something went wrong. Please try again.' }); // no internals leaked
+};
+app.use(onError);
+
+if (process.env.NODE_ENV !== 'test') {
+  const port = Number(process.env.PORT || 4000);
+  app.listen(port, () => {
+    console.log(`ADRS HRMS API listening on http://localhost:${port}`);
+    refreshCustomRoles().catch((e) => console.error('[custom roles] load failed', e.message));
+    startJobs();
+    loadSmtpFromDb().catch((e) => console.error('[smtp] load failed', e));
+  });
+  process.on('SIGINT', async () => { await prisma.$disconnect(); process.exit(0); });
+}

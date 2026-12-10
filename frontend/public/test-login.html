@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html>
+<head><title>Login Test</title></head>
+<body>
+<h2>Direct Login Test</h2>
+<div id="result" style="font-family:monospace;white-space:pre;padding:10px;background:#f0f0f0;margin:10px 0"></div>
+<script>
+async function test() {
+  const log = (msg) => document.getElementById('result').textContent += msg + '\n';
+  
+  // Test 1: health
+  try {
+    const h = await fetch('/api/health').then(r=>r.json());
+    log('✅ Health: ' + JSON.stringify(h));
+  } catch(e) { log('❌ Health: ' + e.message); }
+
+  // Test 2: setup-status  
+  try {
+    const s = await fetch('/api/v1/auth/setup-status').then(r=>r.json());
+    log('✅ Setup-status: needsSetup=' + s.needsSetup);
+  } catch(e) { log('❌ Setup-status: ' + e.message); }
+
+  // Test 3: login
+  try {
+    const r = await fetch('/api/v1/auth/login', {
+      method: 'POST',
+      headers: {'content-type':'application/json'},
+      body: JSON.stringify({email:'admin@adrs.test', password:'Admin@12345'})
+    });
+    const data = await r.json();
+    if (r.ok) {
+      log('✅ Login SUCCESS! role=' + data.user?.role);
+      log('   Token starts: ' + (data.accessToken||'').substring(0,30) + '...');
+      log('\n👉 Main app: http://localhost:5173');
+      log('   Email:    admin@adrs.test');
+      log('   Password: Admin@12345');
+    } else {
+      log('❌ Login FAILED (' + r.status + '): ' + JSON.stringify(data));
+      if (r.status === 428) log('   → CAPTCHA required. Loads after 4 wrong attempts.');
+    }
+  } catch(e) { log('❌ Login error: ' + e.message); }
+}
+test();
+</script>
+</body>
+</html>
