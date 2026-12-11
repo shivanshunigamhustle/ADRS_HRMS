@@ -1,0 +1,136 @@
+import { Router } from 'express';
+import bcrypt from 'bcryptjs';
+import { z } from 'zod';
+import rateLimit from 'express-rate-limit';
+import { prisma, h, bad, HttpError, audit, PANEL } from '../core.js';
+import { auth, signAccess, signRefresh, verifyRefresh, me, hasReports } from '../auth.js';
+import { seedItRoles } from '../itRoles.js';
+import { DEFAULT_RULES } from '../approvals.js';
+import { DEFAULT_LEAVE_TYPES } from './leave.js';
+import { randomInt, randomUUID } from 'node:crypto';
+
+export const router = Router();
+
+const limiter = rateLimit({ windowMs: 15 * 60_000, limit: 50, standardHeaders: true, legacyHeaders: false });
+const captchas = new Map<string, { answer: number; expires: number }>();
+
+router.get('/captcha', (_req, res) => {
+  const a = randomInt(2, 10), b = randomInt(2, 10), id = randomUUID();
+  captchas.set(id, { answer: a + b, expires: Date.now() + 5 * 60_000 });
+  res.json({ id, question: `${a} + ${b} = ?` });
+});
+
+export const strongPassword = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .regex(/[A-Z]/, 'Password needs an uppercase letter')
+  .regex(/[a-z]/, 'Password needs a lowercase letter')
+  .regex(/\d/, 'Password needs a digit')
+  .regex(/[^A-Za-z0-9]/, 'Password needs a special character');
+
+async function profile(userId: string) {
+  const u = await prisma.user.findUnique({
+    where: { id: userId },
+    include: { employee: { include: { department: true, designation: true } }, client: true },
+  });
+  if (!u) throw new HttpError(401, 'User not found');
+  return {
+    id: u.id,
+    email: u.email,
+    role: u.role,
+    panel: PANEL(u.role),
+    mustChangePassword: u.mustChangePassword,
+    employee: u.employee && {
+      id: u.employee.id,
+      empCode: u.employee.empCode,
+      name: u.employee.name,
+      department: u.employee.department?.name,
+      designation: u.employee.designation?.name,
+    },
+    client: u.client && { id: u.client.id, name: u.client.name },
+    isApprover: u.employeeId ? await hasReports(u.employeeId) : false,
+  };
+}
+
+router.post(
+  '/login',
+  limiter,
+  h(async (req, res) => {
+    const { email, password, captchaId, captchaAnswer } = z.object({ email: z.string().email(), password: z.string().min(1), captchaId: z.string().uuid(), captchaAnswer: z.coerce.number().int() }).parse(req.body);
+    const captcha = captchas.get(captchaId);
+    captchas.delete(captchaId);
+    if (!captcha || captcha.expires < Date.now() || captcha.answer !== captchaAnswer) throw new HttpError(401, 'Invalid CAPTCHA');
+    const u = await prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+    const fail = async (msg: string) => {
+      await audit({ email }, 'LOGIN_FAILED', 'User', u?.id, undefined, { msg }, req.ip);
+      throw new HttpError(401, msg);
+    };
+    if (!u || u.status !== 'ACTIVE') return fail('Invalid credentials or inactive account');
+    if (u.lockedUntil && u.lockedUntil > new Date()) return fail('Account locked after repeated failures. Try again later.');
+    if (!(await bcrypt.compare(password, u.passwordHash))) {
+      const failed = u.failedLogins + 1;
+      await prisma.user.update({ where: { id: u.id }, data: { failedLogins: failed, lockedUntil: failed >= 5 ? new Date(Date.now() + 15 * 60_000) : null } });
+      return fail('Invalid credentials');
+    }
+    await prisma.user.update({ where: { id: u.id }, data: { failedLogins: 0, lockedUntil: null } });
+    res.json(await finishLogin(u, req.ip));
+  }),
+);
+
+async function finishLogin(u: any, ip?: string) {
+  await prisma.user.update({ where: { id: u.id }, data: { lastLogin: new Date() } });
+  await audit({ userId: u.id, email: u.email }, 'LOGIN', 'User', u.id, undefined, undefined, ip);
+  return { accessToken: signAccess(u), refreshToken: signRefresh(u.id), user: await profile(u.id) };
+}
+
+router.post(
+  '/refresh',
+  h(async (req, res) => {
+    const { refreshToken } = z.object({ refreshToken: z.string().min(1) }).parse(req.body);
+    let userId: string;
+    try {
+      userId = verifyRefresh(refreshToken);
+    } catch {
+      throw new HttpError(401, 'Session expired');
+    }
+    const u = await prisma.user.findUnique({ where: { id: userId } });
+    if (!u || u.status !== 'ACTIVE') throw new HttpError(401, 'Session expired');
+    res.json({ accessToken: signAccess(u) });
+  }),
+);
+
+router.get('/me', auth, h(async (req, res) => res.json(await profile(me(req).userId))));
+
+router.post(
+  '/change-password',
+  auth,
+  h(async (req, res) => {
+    const body = z.object({ currentPassword: z.string(), newPassword: strongPassword }).safeParse(req.body);
+    if (!body.success) throw bad(body.error.issues[0].message);
+    const u = await prisma.user.findUniqueOrThrow({ where: { id: me(req).userId } });
+    if (!(await bcrypt.compare(body.data.currentPassword, u.passwordHash))) throw bad('Current password is incorrect');
+    await prisma.user.update({ where: { id: u.id }, data: { passwordHash: await bcrypt.hash(body.data.newPassword, 10), mustChangePassword: false } });
+    await audit(me(req), 'PASSWORD_CHANGED', 'User', u.id, undefined, undefined, req.ip);
+    res.json({ ok: true });
+  }),
+);
+
+// ---------- first-run setup: creates the real Super Admin + reference data (only while no users exist) ----------
+router.get('/setup-status', h(async (_req, res) => res.json({ needsSetup: (await prisma.user.count()) === 0 })));
+
+router.post(
+  '/setup',
+  limiter,
+  h(async (req, res) => {
+    if ((await prisma.user.count()) > 0) throw new HttpError(403, 'Setup is already complete');
+    const b = z.object({ companyName: z.string().min(2), email: z.string().email(), password: strongPassword }).safeParse(req.body);
+    if (!b.success) throw bad(b.error.issues[0].message);
+    for (const lt of DEFAULT_LEAVE_TYPES) await prisma.leaveType.create({ data: lt });
+    for (const r of DEFAULT_RULES) await prisma.approvalRule.create({ data: { ...r, maxVal: r.maxVal ?? null } });
+    await seedItRoles();
+    await prisma.setting.create({ data: { key: 'companyName', value: JSON.stringify(b.data.companyName) } });
+    const u = await prisma.user.create({ data: { email: b.data.email.toLowerCase(), passwordHash: await bcrypt.hash(b.data.password, 12), role: 'SUPER_ADMIN' } });
+    await audit({ userId: u.id, email: u.email }, 'SYSTEM_SETUP', 'User', u.id, undefined, { company: b.data.companyName }, req.ip);
+    res.json({ accessToken: signAccess(u), refreshToken: signRefresh(u.id), user: await profile(u.id) });
+  }),
+);

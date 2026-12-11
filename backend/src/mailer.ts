@@ -1,0 +1,73 @@
+import nodemailer, { type Transporter } from 'nodemailer';
+import fs from 'node:fs';
+import path from 'node:path';
+
+export interface SmtpCfg {
+  host: string;
+  port: number;
+  secure: boolean;
+  user?: string;
+  pass?: string;
+  from?: string;
+}
+
+// Config comes from the database (set in the app by the Super Admin) and falls back to Gmail SMTP env vars.
+let override: SmtpCfg | null = null;
+let transport: Transporter | null = null;
+export const setSmtp = (c: SmtpCfg | null) => { override = c; transport = null; };
+const cfg = (): SmtpCfg | null =>
+  override ?? (process.env.SMTP_HOST
+    ? { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_SECURE === 'true', user: process.env.SMTP_USER || undefined, pass: process.env.SMTP_PASS || undefined, from: process.env.SMTP_FROM || undefined }
+    : null);
+const build = (c: SmtpCfg) =>
+  nodemailer.createTransport({
+    host: c.host, port: c.port, secure: c.secure,
+    auth: c.user ? { user: c.user, pass: c.pass } : undefined,
+    connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000, // never hang a login on a bad mail server
+  });
+const getTransport = () => (transport ??= build(cfg()!));
+
+export const emailConfigured = () => !!cfg();
+export const smtpSummary = () => { const c = cfg(); return c && { host: c.host, port: c.port, secure: c.secure, user: c.user, from: c.from, provider: 'gmail-smtp', source: override ? 'app' : 'env' }; };
+/** Throws a readable error if the server rejects the connection / credentials. */
+export const verifySmtp = async (c: SmtpCfg) => { await build(c).verify(); };
+
+const logoPath = [path.resolve(process.cwd(), 'backend/assets/adrs-logo.webp'), path.resolve(process.cwd(), 'assets/adrs-logo.webp')].find((p) => fs.existsSync(p));
+const wrap = (title: string, bodyHtml: string) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" /></head><body style="margin:0;background:#f4f6fb;font-family:Segoe UI,Arial,sans-serif;color:#1b2237;font-size:14px;line-height:1.45">
+<div style="max-width:520px;margin:12px auto;background:#fff;border:1px solid #e3e7f0;border-radius:10px;overflow:hidden;font-size:14px">
+<div style="background:#2f5bea;padding:12px 16px;text-align:center"><img src="cid:adrs-logo" alt="ADRS Innovation &amp; Tech" style="display:inline-block;width:160px;max-width:70%;height:auto;max-height:58px;object-fit:contain;object-position:center" /></div>
+<div style="padding:18px 20px;font-size:14px"><h2 style="margin:0 0 9px;font-size:18px;line-height:1.25">${title}</h2>${bodyHtml}</div>
+<div style="padding:10px 16px;background:#f8f9fc;color:#667089;font-size:11px">This is an automated message. If you did not expect it, contact your administrator.</div></div></body></html>`;
+
+/** Sends an e-mail. With no SMTP configured it prints the message to the console (dev) and returns false. */
+export async function sendMail(to: string, subject: string, title: string, bodyHtml: string, text: string, htmlOverride?: string): Promise<boolean> {
+  if (!emailConfigured()) {
+    if (process.env.NODE_ENV !== 'test') console.log(`\n[email — SMTP not configured, printed instead]\n  To: ${to}\n  Subject: ${subject}\n  ${text}\n`);
+    return false;
+  }
+  const c = cfg()!;
+  await getTransport().sendMail({
+    from: c.from || c.user, to, subject, text, html: htmlOverride ?? wrap(title, bodyHtml),
+    ...(logoPath ? { attachments: [{ filename: 'adrs-logo.webp', path: logoPath, cid: 'adrs-logo' }] } : {}),
+  });
+  return true;
+}
+
+const credentialsHtml = (to: string, role: string, tempPassword: string, appUrl: string) => `<!doctype html><html><body style="margin:0;background:#f4f8ff;font-family:Segoe UI,Arial,sans-serif;color:#17213d;padding:24px 10px">
+<div style="max-width:520px;width:100%;margin:0 auto;background:#fff;border:1px solid #d8e3f5;border-radius:20px;overflow:hidden;box-shadow:0 12px 32px rgba(30,83,170,.14)">
+<div style="background:linear-gradient(145deg,#2f76ff,#0d42c7);padding:20px 20px 28px;text-align:center"><img src="cid:adrs-logo" alt="ADRS Innovation &amp; Tech" style="display:inline-block;width:220px;max-width:78%;height:auto;max-height:82px;object-fit:contain" /></div>
+<div style="margin-top:-1px;background:#fff;border-radius:22px 22px 0 0;padding:30px 28px 26px;text-align:center"><div style="font-size:34px;line-height:1;margin:-52px auto 14px;width:64px;height:64px;padding-top:13px;box-sizing:border-box;border-radius:50%;background:#e8f2ff;color:#1764dc">✓</div>
+<h1 style="margin:0;font-size:27px;line-height:1.15;color:#101b3c">Your account is ready</h1><div style="width:54px;height:4px;border-radius:8px;background:#2676ef;margin:12px auto 18px"></div>
+<p style="margin:0 auto 20px;font-size:15px;line-height:1.4;color:#526181">An ADRS HRMS account has been created for you<br/>with the role <b style="color:#17213d">${role.replace(/_/g, ' ')}</b>.</p>
+<div style="background:#eef6ff;border-radius:13px;padding:18px 18px;text-align:left;font-size:15px;color:#526181"><p style="margin:0 0 12px"><span style="display:inline-block;width:27px;color:#1764dc;font-size:19px">↗</span><b>Sign in URL</b><br/><a href="${appUrl}" style="margin-left:31px;color:#1558c9;font-weight:700;word-break:break-all">${appUrl}</a></p><p style="margin:0 0 12px"><span style="display:inline-block;width:27px;color:#1764dc;font-size:19px">✉</span><b>Login</b><br/><span style="margin-left:31px;color:#17213d;font-weight:700;word-break:break-all">${to}</span></p><p style="margin:0"><span style="display:inline-block;width:27px;color:#1764dc;font-size:19px">▣</span><b>Temporary password</b><br/><span style="margin-left:31px;color:#17213d;font-weight:700;font-family:monospace;word-break:break-all">${tempPassword}</span></p></div>
+<div style="margin-top:20px;padding:14px 16px;background:#eaf4ff;border-radius:12px;text-align:left;color:#1452c1;font-size:15px;font-weight:700">ⓘ &nbsp; Choose a new password the first time you sign in.</div>
+<hr style="border:0;border-top:1px solid #dbe3f0;margin:26px 0 16px"/><p style="margin:0;color:#7a86a1;font-size:12px;font-style:italic">Confidential — intended for authorised users only.</p></div></div></body></html>`;
+
+export const credentialsMail = (to: string, role: string, tempPassword: string, appUrl = process.env.APP_URL || 'http://localhost:5173') =>
+  sendMail(to, 'Your ADRS HRMS account', 'Your account is ready',
+    `<p>An ADRS HRMS account was created for you with the role <b>${role.replace(/_/g, ' ')}</b>.</p><p>Sign in at <a href="${appUrl}">${appUrl}</a></p><table style="margin:12px 0"><tr><td style="color:#667089;padding-right:12px">Login</td><td><b>${to}</b></td></tr><tr><td style="color:#667089;padding-right:12px">Temporary password</td><td><b style="font-family:monospace">${tempPassword}</b></td></tr></table><p>You will be asked to choose a new password the first time you sign in.</p>`,
+    `An ADRS HRMS account was created for you (${role}). Sign in at ${appUrl} with ${to} and temporary password ${tempPassword}. You must change it at first login.`);
+
+export const notificationMail = (to: string, title: string, body?: string | null) =>
+  sendMail(to, title, title, `<p>${body ?? ''}</p>`, `${title}${body ? ' — ' + body : ''}`);
+
