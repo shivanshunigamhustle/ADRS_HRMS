@@ -341,7 +341,7 @@ function renderPayslipPdf(doc: PDFKit.PDFDocument, p: any, s: any, y: { earnings
   const employer = JSON.parse(p.employer) as { name: string; amount: number }[];
   const inrFmt = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (WATERMARK_PNG) {
-    doc.save().rotate(-30, { origin: [300, 420] }).opacity(0.10).image(WATERMARK_PNG, 95, 270, { fit: [410, 270], align: 'center', valign: 'center' }).restore();
+    doc.save().rotate(-30, { origin: [300, 420] }).opacity(0.10).image(WATERMARK_PNG, 45, 235, { fit: [510, 340], align: 'center', valign: 'center' }).restore();
   }
   doc.roundedRect(40, 36, 515, 58, 6).fill('#1e2a4a');
   if (LOGO_PNG) doc.image(LOGO_PNG, 54, 47, { height: 36 });
