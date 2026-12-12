@@ -8,6 +8,8 @@ import PDFDocument from 'pdfkit';
 
 const LOGO_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/logo.png');
 const LOGO_PNG = fs.existsSync(LOGO_PATH) ? fs.readFileSync(LOGO_PATH) : null;
+const WATERMARK_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/payroll-watermark.png');
+const WATERMARK_PNG = fs.existsSync(WATERMARK_PATH) ? fs.readFileSync(WATERMARK_PATH) : null;
 import { z } from 'zod';
 import {
   prisma, h, bad, forbidden, notFound, R, audit, decrypt, mask, settings, daysInMonth, monthRange, fyOf, notifyEmp, notifyRole, today,
@@ -338,7 +340,9 @@ function renderPayslipPdf(doc: PDFKit.PDFDocument, p: any, s: any, y: { earnings
   const deductions = JSON.parse(p.deductions) as { name: string; amount: number }[];
   const employer = JSON.parse(p.employer) as { name: string; amount: number }[];
   const inrFmt = (n: number) => n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  doc.save().rotate(-30, { origin: [300, 420] }).fillColor('#eeeeee').fontSize(60).text(e.empCode, 110, 400, { lineBreak: false }).restore();
+  if (WATERMARK_PNG) {
+    doc.save().rotate(-30, { origin: [300, 420] }).opacity(0.10).image(WATERMARK_PNG, 95, 270, { fit: [410, 270], align: 'center', valign: 'center' }).restore();
+  }
   doc.roundedRect(40, 36, 515, 58, 6).fill('#1e2a4a');
   if (LOGO_PNG) doc.image(LOGO_PNG, 54, 47, { height: 36 });
   doc.fillColor('#ffffff').fontSize(14).font('Helvetica-Bold').text(PDF_COMPANY_NAME, LOGO_PNG ? 185 : 54, 46, { width: LOGO_PNG ? 355 : 486, align: LOGO_PNG ? 'right' : 'left' });
