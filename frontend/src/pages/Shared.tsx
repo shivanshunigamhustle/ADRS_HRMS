@@ -267,9 +267,9 @@ function AllRequests() {
       <div className="row gap mb"><select className="input inline" value={st} onChange={(e) => setSt(e.target.value)}>{['PENDING', 'APPROVED', 'REJECTED', 'RETURNED', 'CANCELLED'].map((x) => <option key={x}>{x}</option>)}</select></div>
       <Async state={s} empty="No requests.">{(rows) => <Table search cols={[
         { key: 'summary', label: 'Request' }, { key: 'requester', label: 'Requester' }, { key: 'type', label: 'Type', render: (r: any) => title(r.type) }, { key: 'status', label: 'Status', render: (r: any) => <Badge v={r.status} /> }, { key: 'steps', label: 'Chain', render: (r: any) => <Chain steps={r.steps} /> },
-        { key: 'x', label: '', render: (r: any) => r.status === 'PENDING' && user?.role === 'SUPER_ADMIN' ? <div className="row gap"><Btn className="sm" kind="primary" onClick={() => setOv({ id: r.id, action: 'APPROVE' })}>Override ✔</Btn><Btn className="sm" kind="danger" onClick={() => setOv({ id: r.id, action: 'REJECT' })}>Override ✖</Btn></div> : null },
+        { key: 'x', label: '', render: (r: any) => r.status === 'PENDING' && user?.role === 'SUPER_ADMIN' ? <div className="row gap"><Btn className="sm" kind="primary" onClick={() => setOv({ id: r.id, action: 'APPROVE' })}>Approve</Btn><Btn className="sm" kind="danger" onClick={() => setOv({ id: r.id, action: 'REJECT' })}>Reject</Btn></div> : null },
       ]} rows={rows} />}</Async>
-      {ov && <FormModal title={`Admin override: ${title(ov.action)}`} fields={[{ name: 'comment', label: 'Mandatory reason (audited)', type: 'textarea', required: true }]} onSubmit={async (v) => { await api.post(`/approvals/${ov.id}/act`, { action: ov.action, comment: v.comment }); s.reload(); }} onClose={() => setOv(null)} />}
+      {ov && <FormModal title={`${title(ov.action)} request`} fields={[{ name: 'comment', label: ov.action === 'REJECT' ? 'Reason (required)' : 'Comment (optional)', type: 'textarea', required: ov.action === 'REJECT' }]} onSubmit={async (v) => { await api.post(`/approvals/${ov.id}/act`, { action: ov.action, comment: v.comment }); s.reload(); }} onClose={() => setOv(null)} />}
     </>
   );
 }

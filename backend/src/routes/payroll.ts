@@ -21,6 +21,14 @@ export const router = Router();
 router.use(auth);
 const PAYROLL_WRITE = ['SUPER_ADMIN', 'HR_HEAD', 'PAYROLL_EXEC'];
 const SALARY_VIEW = [...R.PAYROLL, 'ADMIN_VIEWER'];
+const PDF_COMPANY_NAME = 'ADRS Technology Private Limited';
+
+function pdfBranch(location?: string | null, address?: string | null) {
+  const source = `${location ?? ''} ${address ?? ''}`.toLowerCase();
+  if (source.includes('jabalpur')) return 'Jabalpur Branch, Madhya Pradesh';
+  if (source.includes('bhopal')) return 'Bhopal Branch, Madhya Pradesh';
+  return 'Bhopal Branch, Madhya Pradesh';
+}
 
 // ---------------- salary structures (effective-dated) ----------------
 router.get(
@@ -325,6 +333,7 @@ async function ownSlip(empId: string, period: string) {
 
 function renderPayslipPdf(doc: PDFKit.PDFDocument, p: any, s: any, y: { earnings: Record<string, number>; deductions: Record<string, number> }) {
   const e = p.employee;
+  const branch = pdfBranch(e.location, s.companyAddress);
   const earnings = JSON.parse(p.earnings) as { name: string; amount: number }[];
   const deductions = JSON.parse(p.deductions) as { name: string; amount: number }[];
   const employer = JSON.parse(p.employer) as { name: string; amount: number }[];
@@ -332,8 +341,8 @@ function renderPayslipPdf(doc: PDFKit.PDFDocument, p: any, s: any, y: { earnings
   doc.save().rotate(-30, { origin: [300, 420] }).fillColor('#eeeeee').fontSize(60).text(e.empCode, 110, 400, { lineBreak: false }).restore();
   doc.roundedRect(40, 36, 515, 58, 6).fill('#1e2a4a');
   if (LOGO_PNG) doc.image(LOGO_PNG, 54, 47, { height: 36 });
-  doc.fillColor('#ffffff').fontSize(14).font('Helvetica-Bold').text(s.companyName, LOGO_PNG ? 185 : 54, 46, { width: LOGO_PNG ? 355 : 486, align: LOGO_PNG ? 'right' : 'left' });
-  doc.fontSize(8.5).font('Helvetica').fillColor('#cfd8ef').text(s.companyAddress, LOGO_PNG ? 185 : 54, 66, { width: LOGO_PNG ? 355 : 486, align: LOGO_PNG ? 'right' : 'left' });
+  doc.fillColor('#ffffff').fontSize(14).font('Helvetica-Bold').text(PDF_COMPANY_NAME, LOGO_PNG ? 185 : 54, 46, { width: LOGO_PNG ? 355 : 486, align: LOGO_PNG ? 'right' : 'left' });
+  doc.fontSize(8.5).font('Helvetica').fillColor('#cfd8ef').text(branch, LOGO_PNG ? 185 : 54, 66, { width: LOGO_PNG ? 355 : 486, align: LOGO_PNG ? 'right' : 'left' });
   doc.fontSize(13).fillColor('#111').font('Helvetica-Bold').text(`Payslip - ${p.period}`, 40, 108);
   doc.moveDown(0.5).font('Helvetica').fontSize(9).fillColor('#111');
   const info: [string, string][] = [
@@ -375,7 +384,7 @@ function renderPayslipPdf(doc: PDFKit.PDFDocument, p: any, s: any, y: { earnings
   const signatureY = 690;
   doc.moveTo(370, signatureY).lineTo(545, signatureY).stroke('#555');
   doc.fontSize(8).font('Helvetica-Bold').fillColor('#222').text('Authorised Signatory', 370, signatureY + 6, { width: 175, align: 'center' });
-  doc.fontSize(8).font('Helvetica').fillColor('#666').text(s.companyName, 370, signatureY + 19, { width: 175, align: 'center' });
+  doc.fontSize(8).font('Helvetica').fillColor('#666').text(`${PDF_COMPANY_NAME} — ${branch}`, 370, signatureY + 19, { width: 175, align: 'center' });
   const code = crypto.createHash('sha256').update(`${p.id}|${p.net}|${p.period}`).digest('hex').slice(0, 16).toUpperCase();
   doc.fontSize(8).fillColor('#666').text(`Confidential - for the named employee only.   Verification code: ${code}`, 40, 770, { width: 515 });
 }

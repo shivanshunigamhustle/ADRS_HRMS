@@ -7,6 +7,10 @@ import {
 import { UploadModal } from './Employee';
 
 const opts = (rows: any[] | null | undefined, label: (r: any) => string = (r) => r.name) => (rows ?? []).map((r) => ({ value: r.id, label: label(r) }));
+const BRANCH_OPTIONS = [{ value: 'Jabalpur', label: 'Jabalpur' }, { value: 'Bhopal', label: 'Bhopal' }];
+const managerOpts = (rows: any[] | null | undefined) => (rows ?? [])
+  .filter((e) => ['SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC'].includes(e.userRole) || (e._count?.reports ?? 0) > 0)
+  .map((e) => ({ value: e.id, label: `${e.name} (${e.empCode})` }));
 
 // ================= Employees =================
 export function Employees() {
@@ -27,14 +31,14 @@ export function Employees() {
       ]} rows={rows} onRow={(e: any) => setSel(e.id)} /></div>}</Async></Card>
       {add && <FormModal wide title="Onboard new employee" submitLabel="Create employee & account" fields={[
         { name: 'name', label: 'Full name', required: true }, { name: 'email', label: 'Official email', type: 'email', required: true }, { name: 'phone', label: 'Mobile (10 digits)' }, { name: 'gender', label: 'Gender', type: 'select', options: [{ value: 'F', label: 'Female' }, { value: 'M', label: 'Male' }, { value: 'O', label: 'Other' }] },
-        { name: 'dob', label: 'Date of birth', type: 'date' }, { name: 'doj', label: 'Date of joining', type: 'date', required: true },
+        { name: 'dob', label: 'Date of birth', type: 'date' }, { name: 'doj', label: 'Date of joining', type: 'date', required: true }, { name: 'location', label: 'Branch', type: 'select', options: BRANCH_OPTIONS, required: true },
         { name: 'type', label: 'Employment type', type: 'select', options: ['PERMANENT', 'CONTRACT', 'INTERN', 'CONSULTANT'].map((x) => ({ value: x, label: title(x) })) },
         { name: 'departmentId', label: 'Department', type: 'select', options: opts(depts.data) }, { name: 'designationId', label: 'Designation', type: 'select', options: opts(desigs.data) },
-        { name: 'managerId', label: 'Reporting manager (L1 approver)', type: 'select', options: opts(s.data, (e) => `${e.name} (${e.empCode})`), hint: 'Approvals follow this reporting line: whoever is set as someone\'s manager becomes their L1 approver, and that manager\'s manager becomes L2.' },
+        { name: 'managerId', label: 'Reporting manager (L1 approver)', type: 'select', options: managerOpts(s.data) },
         { name: 'role', label: 'System role', type: 'select', options: [{ value: 'EMPLOYEE', label: 'Employee' }, { value: 'HR_EXEC', label: 'HR Executive' }, { value: 'RECRUITER', label: 'Recruiter' }, { value: 'PAYROLL_EXEC', label: 'Payroll Executive' }, ...(['SUPER_ADMIN', 'HR_HEAD'].includes(user!.role) ? [{ value: 'HR_HEAD', label: 'HR Head' }, { value: 'FINANCE', label: 'Finance Head' }, { value: 'IT_ADMIN', label: 'IT Admin' }, { value: 'ADMIN_VIEWER', label: 'Management (read-only)' }] : []), ...(user!.role === 'SUPER_ADMIN' ? [{ value: 'SUPER_ADMIN', label: 'Super Admin (max 5)' }] : [])] },
         { name: 'probationEnd', label: 'Probation end', type: 'date' }, { name: 'skills', label: 'Skills', type: 'text' },
         { name: 'pan', label: 'PAN' }, { name: 'aadhaar', label: 'Aadhaar (12 digits)' }, { name: 'bankName', label: 'Bank' }, { name: 'accountNo', label: 'Account number' }, { name: 'ifsc', label: 'IFSC' }, { name: 'uan', label: 'UAN' },
-      ]} initial={{ type: 'PERMANENT', role: 'EMPLOYEE', doj: todayStr() }}
+      ]} initial={{ type: 'PERMANENT', role: 'EMPLOYEE', location: 'Bhopal', doj: todayStr() }}
         onSubmit={async (v) => { const r = await api.post('/employees', { ...v, type: v.type || 'PERMANENT', role: v.role || 'EMPLOYEE' }); setCreated(r); s.reload(); }} onClose={() => setAdd(false)} />}
       {created && <Modal title="Employee created" onClose={() => setCreated(null)}><p><b>{created.employee.name}</b> ({created.employee.empCode}) was onboarded. Leave balances and the onboarding checklist were created automatically.</p><div className="alert warn">Temporary password (shown once): <code style={{ fontSize: 16 }}>{created.tempPassword}</code><br />Share it securely — the user must change it at first login.<EmailNote emailed={created.emailed} email={created.employee.email} /></div></Modal>}
       {sel && <EmployeeDetail id={sel} canEdit={canEdit} onClose={() => { setSel(null); s.reload(); }} depts={depts.data} desigs={desigs.data} emps={s.data} />}
@@ -61,9 +65,9 @@ function EmployeeDetail({ id, canEdit, onClose, depts, desigs, emps }: { id: str
           <h3 className="mt">Lifecycle</h3>
           <ul className="list">{e.lifecycle.map((l: any) => <li key={l.id}><span><b>{title(l.type)}</b> {l.detail}</span><span className="muted">{fmtDate(l.effective)}</span></li>)}</ul>
           {edit && <FormModal wide title="Edit employee" initial={e} fields={[
-            { name: 'name', label: 'Name' }, { name: 'phone', label: 'Mobile' }, { name: 'departmentId', label: 'Department', type: 'select', options: opts(depts) }, { name: 'designationId', label: 'Designation', type: 'select', options: opts(desigs) },
+            { name: 'name', label: 'Name' }, { name: 'email', label: 'Login email', type: 'email' }, { name: 'phone', label: 'Mobile' }, { name: 'departmentId', label: 'Department', type: 'select', options: opts(depts) }, { name: 'designationId', label: 'Designation', type: 'select', options: opts(desigs) },
             { name: 'managerId', label: 'Reporting manager', type: 'select', options: opts(emps, (x) => `${x.name} (${x.empCode})`) }, { name: 'type', label: 'Type', type: 'select', options: ['PERMANENT', 'CONTRACT', 'INTERN', 'CONSULTANT'].map((x) => ({ value: x, label: title(x) })) },
-            { name: 'location', label: 'Location' }, { name: 'skills', label: 'Skills' }, { name: 'probationEnd', label: 'Probation end', type: 'date' }, { name: 'taxRegime', label: 'Tax regime', type: 'select', options: [{ value: 'NEW', label: 'New' }, { value: 'OLD', label: 'Old' }] },
+            { name: 'location', label: 'Branch', type: 'select', options: BRANCH_OPTIONS }, { name: 'skills', label: 'Skills' }, { name: 'probationEnd', label: 'Probation end', type: 'date' }, { name: 'taxRegime', label: 'Tax regime', type: 'select', options: [{ value: 'NEW', label: 'New' }, { value: 'OLD', label: 'Old' }] },
             { name: 'pan', label: 'PAN (leave masked to keep)' }, { name: 'aadhaar', label: 'Aadhaar (leave masked to keep)' }, { name: 'accountNo', label: 'Bank account (leave masked to keep)' }, { name: 'ifsc', label: 'IFSC' }, { name: 'bankName', label: 'Bank' }, { name: 'uan', label: 'UAN' },
           ]} onSubmit={async (v) => { await api.put(`/employees/${id}`, v); s.reload(); }} onClose={() => setEdit(false)} />}
           {up && <UploadModal empId={id} onClose={() => setUp(false)} onDone={() => docs.reload()} />}

@@ -20,8 +20,8 @@ export function Projects() {
     <>
       <PageHeader title="Projects & sprints" sub="Delivery projects, teams, sprints and story points" actions={canCreate && <Btn kind="primary" onClick={() => setAdd(true)}>New project</Btn>} />
       <Async state={s} empty="No projects yet. Create the first one.">{(rows) => (
-        <div className="grid g3">{rows.map((p) => (
-          <Card key={p.id} title={<span>{p.name} <span className="muted" style={{ fontWeight: 400 }}>{p.code}</span></span>} actions={<Badge v={p.status} />}>
+        <div className="grid g3 project-grid">{rows.map((p) => (
+          <Card className="project-card" key={p.id} title={<span>{p.name} <span className="muted" style={{ fontWeight: 400 }}>{p.code}</span></span>} actions={<Badge v={p.status} />}>
             <div className="muted" style={{ marginBottom: 8 }}>{title(p.type)}{p.client ? ` · ${p.client}` : ''}{p.manager ? ` · PM: ${p.manager}` : ''}</div>
             <div className="row between"><span>{p.taskDone}/{p.taskTotal} items done</span><span className="muted">{p.memberCount} people</span></div>
             <div className="progress" style={{ margin: '8px 0' }}><i style={{ width: `${p.taskTotal ? (p.taskDone / p.taskTotal) * 100 : 0}%` }} /></div>

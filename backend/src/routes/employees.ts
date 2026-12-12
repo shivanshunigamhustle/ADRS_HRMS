@@ -31,7 +31,13 @@ const upload = multer({
 });
 
 const SENSITIVE = ['pan', 'aadhaar', 'accountNo'] as const;
-const INCLUDE = { department: true, designation: true, manager: { select: { id: true, name: true, empCode: true } } };
+const INCLUDE = {
+  department: true,
+  designation: true,
+  manager: { select: { id: true, name: true, empCode: true } },
+  user: { select: { role: true } },
+  _count: { select: { reports: true } },
+};
 
 function serialize(e: any, level: 'full' | 'basic' = 'full') {
   const { pan, aadhaar, accountNo, user, ...rest } = e;
@@ -39,7 +45,7 @@ function serialize(e: any, level: 'full' | 'basic' = 'full') {
     const { uan, pfNumber, esiNumber, bankName, ifsc, taxRegime, ptState, dob, ...b } = rest;
     return b;
   }
-  return { ...rest, pan: mask(pan), aadhaar: mask(aadhaar), accountNo: mask(accountNo) };
+  return { ...rest, userRole: user?.role, pan: mask(pan), aadhaar: mask(aadhaar), accountNo: mask(accountNo) };
 }
 
 export async function nextEmpCode() {
@@ -381,17 +387,23 @@ router.put(
     const { role, email, ...b } = parsed.data;
     const old = await prisma.employee.findUnique({ where: { id: req.params.id } });
     if (!old) throw notFound();
+    const nextEmail = email?.toLowerCase();
+    if (nextEmail && nextEmail !== old.email.toLowerCase()) {
+      const existing = await prisma.user.findUnique({ where: { email: nextEmail } });
+      if (existing && existing.employeeId !== old.id) throw bad('A user with this email already exists');
+    }
     if (role) {
       if (!['SUPER_ADMIN', 'HR_HEAD'].includes(me(req).role)) throw forbidden('Only the HR Head can change roles');
       const cur = await prisma.user.findFirst({ where: { employeeId: old.id } });
       if (role === 'SUPER_ADMIN' && cur?.role !== 'SUPER_ADMIN') await assertCanGrantSuperAdmin(me(req).role);
       if (cur?.role === 'SUPER_ADMIN' && me(req).role !== 'SUPER_ADMIN') throw forbidden('Only a Super Admin can change a Super Admin');
     }
-    const data = prepare(b);
+    const data: Record<string, any> = { ...prepare(b), ...(nextEmail ? { email: nextEmail } : {}) };
     const e = await prisma.employee.update({ where: { id: old.id }, data });
     for (const [f, t] of [['departmentId', 'TRANSFER'], ['designationId', 'PROMOTION'], ['managerId', 'TRANSFER']] as const)
       if (data[f] !== undefined && data[f] !== (old as any)[f]) await prisma.lifecycleEvent.create({ data: { empId: old.id, type: t, detail: `${f} changed`, effective: today() } });
     if (role) await prisma.user.updateMany({ where: { employeeId: old.id }, data: { role } });
+    if (nextEmail && nextEmail !== old.email.toLowerCase()) await prisma.user.updateMany({ where: { employeeId: old.id }, data: { email: nextEmail } });
     await audit(me(req), 'UPDATE', 'Employee', old.id, serialize(old), serialize(e));
     res.json(serialize(e));
   }),

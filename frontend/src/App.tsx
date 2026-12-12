@@ -226,14 +226,16 @@ function Login() {
   const feats = [[ShieldCheck, 'Role-based access with full audit trail'], [CheckCheck, 'Multi-level approvals with SLA escalation'], [IndianRupee, 'Payroll with PF, ESI, PT and TDS'], [Building2, 'Client portal for deployed resources']] as const;
   return (
     <div className="login-wrap">
+      
       <div className="login-hero">
-        <div className="brand"><Logo onBrand height={74} /></div>
-        <div>
+        <img className="login-logo" src="/adrs-logo-source.webp" alt="ADRS Innovation & Tech" />
+        <div className="login-hero-copy">
           <div className="hero-rule" />
           <h2>One platform for every people process.</h2>
           <ul className="feat">{feats.map(([I, t]) => <li key={t}><I size={18} />{t}</li>)}</ul>
         </div>
         <small style={{ opacity: .7 }}>Confidential — authorised users only</small>
+        <img className="login-building" src="/adrs-building-reference.png" alt="" aria-hidden="true" />
       </div>
       <div className="login-form">
         {status.loading ? <Loading /> : status.error ? <div className="alert bad">Cannot reach the server. Is the API running on port 4000? <button className="btn" type="button" style={{ marginLeft: 8 }} onClick={status.reload}>Retry</button><div className="muted" style={{ marginTop: 6, fontSize: 12 }}>{status.error}</div></div> : (
