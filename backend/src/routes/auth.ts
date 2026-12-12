@@ -28,6 +28,37 @@ export const strongPassword = z
   .regex(/\d/, 'Password needs a digit')
   .regex(/[^A-Za-z0-9]/, 'Password needs a special character');
 
+/**
+ * Provision the deployment's initial Super Admin from environment variables.
+ * This is intentionally idempotent: an existing email is never modified.
+ */
+export async function provisionEnvSuperAdmin() {
+  const email = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.SUPER_ADMIN_PASSWORD;
+  if (!email && !password) return false;
+  if (!email || !password) throw new Error('Set both SUPER_ADMIN_EMAIL and SUPER_ADMIN_PASSWORD, or leave both unset');
+  if (!z.string().email().safeParse(email).success) throw new Error('SUPER_ADMIN_EMAIL must be a valid email address');
+  const validPassword = strongPassword.safeParse(password);
+  if (!validPassword.success) throw new Error(`SUPER_ADMIN_PASSWORD is invalid: ${validPassword.error.issues[0].message}`);
+
+  const existing = await prisma.user.findUnique({ where: { email } });
+  if (existing) return false;
+
+  // A fresh deployment still needs the same reference data as the manual setup flow.
+  if ((await prisma.user.count()) === 0) {
+    for (const lt of DEFAULT_LEAVE_TYPES) await prisma.leaveType.create({ data: lt });
+    for (const r of DEFAULT_RULES) await prisma.approvalRule.create({ data: { ...r, maxVal: r.maxVal ?? null } });
+    await seedItRoles();
+    const companyName = process.env.COMPANY_NAME?.trim() || 'ADRS Technology Private Limited';
+    await prisma.setting.upsert({ where: { key: 'companyName' }, update: {}, create: { key: 'companyName', value: JSON.stringify(companyName) } });
+  }
+
+  const user = await prisma.user.create({ data: { email, passwordHash: await bcrypt.hash(password, 12), role: 'SUPER_ADMIN' } });
+  await audit({ userId: user.id, email: user.email }, 'ENV_SUPER_ADMIN_PROVISIONED', 'User', user.id, undefined, { company: process.env.COMPANY_NAME ?? 'ADRS Technology Private Limited' });
+  console.log(`[auth] provisioned Super Admin from SUPER_ADMIN_EMAIL: ${email}`);
+  return true;
+}
+
 async function profile(userId: string) {
   const u = await prisma.user.findUnique({
     where: { id: userId },

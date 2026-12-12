@@ -6,7 +6,7 @@ import { prisma, HttpError, audit } from './core.js';
 import { startJobs } from './jobs.js';
 import { loadSmtpFromDb } from './routes/admin.js';
 import './routes/leave.js'; // registers approval handlers
-import { router as authRouter } from './routes/auth.js';
+import { provisionEnvSuperAdmin, router as authRouter } from './routes/auth.js';
 import { router as employees } from './routes/employees.js';
 import { router as leave } from './routes/leave.js';
 import { router as attendance } from './routes/attendance.js';
@@ -59,10 +59,15 @@ app.use(onError);
 
 if (process.env.NODE_ENV !== 'test') {
   const port = Number(process.env.PORT || 4000);
-  app.listen(port, () => {
-    console.log(`ADRS HRMS API listening on http://localhost:${port}`);
-    startJobs();
-    loadSmtpFromDb().catch((e) => console.error('[smtp] load failed', e));
+  provisionEnvSuperAdmin().then(() => {
+    app.listen(port, () => {
+      console.log(`ADRS HRMS API listening on http://localhost:${port}`);
+      startJobs();
+      loadSmtpFromDb().catch((e) => console.error('[smtp] load failed', e));
+    });
+  }).catch((e) => {
+    console.error('[auth] Super Admin provisioning failed:', e);
+    process.exit(1);
   });
   process.on('SIGINT', async () => { await prisma.$disconnect(); process.exit(0); });
 }
