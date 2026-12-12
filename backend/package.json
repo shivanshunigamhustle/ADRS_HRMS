@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts",
+    "start": "prisma generate --schema prisma/schema.postgres.prisma && tsx src/index.ts",
+    "start:sqlite": "tsx src/index.ts",
     "build": "tsc --noEmit",
     "db:push": "prisma db push --skip-generate && prisma generate",
     "db:push:postgres": "prisma db push --schema prisma/schema.postgres.prisma --skip-generate && prisma generate --schema prisma/schema.postgres.prisma",
