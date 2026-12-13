@@ -60,7 +60,7 @@ app.use(onError);
 if (process.env.NODE_ENV !== 'test') {
   const port = Number(process.env.PORT || 4000);
   provisionEnvSuperAdmin().then(() => {
-    app.listen(port, () => {
+    app.listen(port, '127.0.0.1', () => {
       console.log(`ADRS HRMS API listening on http://localhost:${port}`);
       startJobs();
       loadSmtpFromDb().catch((e) => console.error('[smtp] load failed', e));
