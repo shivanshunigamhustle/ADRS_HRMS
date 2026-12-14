@@ -228,7 +228,11 @@ function Login() {
     <div className="login-wrap">
       
       <div className="login-hero">
-        <img className="login-logo" src="/adrs-logo-source.webp" alt="ADRS Innovation & Tech" />
+        <picture className="login-logo">
+          <source media="(max-width: 820px)" srcSet="/adrs-logo-reference.png" />
+          <img className="login-logo-image" src="/adrs-logo-source.webp" alt="ADRS Innovation & Tech" />
+        </picture>
+        <span className="mobile-login-brand" aria-label="ADRS">ADRS</span>
         <div className="login-hero-copy">
           <div className="hero-rule" />
           <h2>One platform for every people process.</h2>

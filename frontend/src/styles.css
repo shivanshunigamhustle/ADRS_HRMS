@@ -154,6 +154,8 @@ textarea.input { resize: vertical; }
 .login-hero::after { content: ''; position: absolute; z-index: -1; width: 120%; height: 26%; left: -12%; bottom: -11%; background: linear-gradient(155deg, #0a4ab2 30%, #1268df 31%, #58b8ff 55%, #1e83ef 56%); border-radius: 50% 55% 0 0; transform: rotate(-4deg); }
 .login-hero > * { position: relative; z-index: 1; }
 .login-logo { position: absolute; top: clamp(28px, 5vh, 54px); left: clamp(28px, 7vw, 104px); width: min(370px, 42%); height: auto; display: block; object-fit: contain; object-position: center; mix-blend-mode: normal; }
+.login-logo-image { display: block; width: 100%; height: auto; }
+.mobile-login-brand { display: none; }
 .login-hero-copy { position: absolute; z-index: 2; left: clamp(28px, 7vw, 104px); top: 26%; max-width: 670px; }
 .login-building { position: absolute; z-index: 1; width: min(44%, 500px); right: -3%; bottom: -4%; max-height: 56%; object-fit: cover; object-position: center top; opacity: .94; mix-blend-mode: screen; clip-path: polygon(67% 0, 94% 0, 94% 79%, 78% 88%, 0 88%, 0 48%, 28% 30%); }
 .login-hero > small { position: absolute; z-index: 3; left: clamp(28px, 7vw, 104px); bottom: clamp(24px, 4vh, 46px); }
@@ -177,9 +179,97 @@ textarea.input { resize: vertical; }
   .menu-btn { display: inline-block; }
   .content { padding: 16px; } .topbar { padding: 10px 16px; }
   .g2, .g3, .g4 { grid-template-columns: 1fr; } .form-grid { grid-template-columns: 1fr; }
-  .login-wrap { display: block; height: auto; min-height: 100dvh; overflow: auto; } .login-hero { display: flex; min-height: 46vh; padding: 28px 22px 34px; } .login-logo { position: relative; top: auto; left: auto; width: min(280px, 78%); } .login-hero-copy { position: relative; left: auto; top: auto; margin-top: 22px; } .login-hero h2 { font-size: clamp(30px, 8vw, 42px); } .login-building { display: none; } .login-hero > small { position: relative; left: auto; bottom: auto; margin-top: 24px; } .login-form { position: relative; inset: auto; width: 100%; height: auto; min-height: 54vh; overflow: visible; padding: 24px 16px 36px; } .login-card { position: relative; left: auto; top: auto; width: 100%; height: auto; padding: 24px 18px; border-radius: 20px; } .captcha-row { grid-template-columns: 1fr; gap: 8px; } .captcha-refresh { padding-bottom: 0; }
+  .login-wrap { display: block; height: auto; min-height: 100dvh; overflow: visible; } .login-hero { display: flex; flex-direction: column; align-items: flex-start; min-height: 0; padding: 28px 22px 34px; } .login-logo { position: relative; top: auto; left: auto; width: min(280px, 78%); height: auto; flex: 0 0 auto; } .login-hero-copy { position: relative; left: auto; top: auto; width: 100%; margin-top: 22px; flex: 0 0 auto; } .login-hero h2 { font-size: clamp(30px, 8vw, 42px); } .login-building { display: none; } .login-hero > small { position: relative; left: auto; bottom: auto; margin-top: 24px; } .login-form { position: relative; inset: auto; width: 100%; height: auto; min-height: 54vh; overflow: visible; padding: 24px 16px 36px; } .login-card { position: relative; left: auto; top: auto; width: 100%; height: auto; padding: 24px 18px; border-radius: 20px; } .captcha-row { grid-template-columns: 1fr; gap: 8px; } .captcha-refresh { padding-bottom: 0; }
   .dropdown { width: min(360px, 92vw); position: fixed; right: 4vw; }
   .userchip .who { display: none; }
+}
+
+/* phone layout refinements */
+@media (max-width: 600px) {
+  .login-hero { min-height: 42vh; padding: 22px 18px 28px; }
+  .login-logo { display: none; }
+  .mobile-login-brand { display: block; color: #fff; font-size: 34px; line-height: 1; font-weight: 800; letter-spacing: .08em; margin: 2px 0 6px; }
+  .login-hero-copy { margin-top: 14px; }
+  .login-hero h2 { font-size: clamp(24px, 7vw, 32px); }
+  .feat { gap: 8px; margin-top: 18px; }
+  .feat li { gap: 8px; font-size: 12px; }
+  .feat svg { padding: 7px; }
+  .login-form { padding: 16px 10px 28px; }
+  .login-card { padding: 20px 15px; border-radius: 16px; }
+  .login-card h1 { font-size: 26px; }
+  .login-card > div:first-child p { font-size: 14px; }
+  .login-card .btn { min-height: 46px; font-size: 15px; }
+}
+
+/* On small screens the login page keeps only the ADRS mark above the form. */
+@media (max-width: 820px) {
+  .login-hero-copy,
+  .login-hero > small { display: none !important; }
+  .login-logo {
+    display: block !important;
+    position: relative;
+    top: auto;
+    left: auto;
+    width: min(300px, 90%);
+    height: auto;
+    margin: 0;
+  }
+  .login-logo-image { content: url('/adrs-logo-reference.png'); }
+  .mobile-login-brand { display: none !important; }
+  .login-hero { min-height: 0; padding: 24px 18px; align-items: center; }
+}
+
+/* Some mobile browsers report a wider CSS viewport; keep the login-only phone layout intact. */
+@media (max-width: 820px), (pointer: coarse) {
+  .login-wrap { display: block; height: auto; min-height: 100dvh; overflow: visible; }
+  .login-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 0;
+    width: 100%;
+    overflow: hidden;
+    padding: 24px 18px;
+  }
+  .login-hero-copy,
+  .login-hero > small { display: none !important; }
+  .login-logo {
+    display: block !important;
+    position: relative;
+    top: auto;
+    left: auto;
+    width: min(320px, 100%);
+    max-width: 100%;
+    height: 130px;
+    margin: 0 auto;
+    overflow: hidden;
+    background: #1165c9 url('/login-hero-reference.png') no-repeat -76px -34px;
+    background-size: 1420px auto;
+  }
+  .login-logo-image {
+    display: none;
+  }
+  .mobile-login-brand { display: none !important; }
+  .login-form {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    min-height: 54vh;
+    overflow: visible;
+    padding: 20px 16px 36px;
+  }
+  .login-card {
+    position: relative;
+    left: auto;
+    top: auto;
+    width: 100%;
+    height: auto;
+    padding: 24px 18px;
+    border-radius: 20px;
+  }
+  .captcha-row { grid-template-columns: 1fr; gap: 8px; }
+  .captcha-refresh { padding-bottom: 0; }
 }
 @media print { .sidebar, .topbar, .btn { display: none !important; } .shell { display: block; } }
 
