@@ -72,7 +72,6 @@ const ROUTES: RouteDef[] = [
   { path: '/settings', label: 'Policies', group: 'Admin', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'), el: <Ad.Settings /> },
   { path: '/audit', label: 'Audit logs', group: 'Admin', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'), el: <Ad.Audit /> },
   { path: '/health', label: 'System health', group: 'Admin', show: inRoles(...ADMIN), el: <Ad.Health /> },
-  { path: '/email-settings', label: 'Email settings', group: 'Admin', show: inRoles('SUPER_ADMIN'), el: <Ad.EmailSettings /> },
   // client
   { path: '/resources', label: 'Deployed resources', group: 'Client', show: inRoles('CLIENT_ADMIN', 'CLIENT_APPROVER'), el: <Cl.Resources /> },
   { path: '/requests', label: 'Resource requests', group: 'Client', show: inRoles('CLIENT_ADMIN', 'CLIENT_APPROVER'), el: <Cl.Requests /> },
