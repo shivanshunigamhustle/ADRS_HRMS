@@ -32,12 +32,23 @@ const build = (c: SmtpCfg) =>
 const getTransport = () => (transport ??= build(cfg()!));
 const brevoApiConfigured = () => !!process.env.BREVO_API_KEY;
 
-export const emailConfigured = () => brevoApiConfigured() || !!cfg();
-export const smtpSummary = () => { const c = cfg(); return brevoApiConfigured() ? { host: 'api.brevo.com', port: 443, secure: true, user: undefined, from: process.env.BREVO_FROM_EMAIL, provider: 'brevo-api', source: 'env' } : c && { host: c.host, port: c.port, secure: c.secure, user: c.user, from: c.from, provider: 'smtp', source: envCfg() ? 'env' : 'app' }; };
+// Production mail delivery is Brevo API only. SMTP is never used for sending.
+export const emailConfigured = () => brevoApiConfigured() && !!process.env.BREVO_FROM_EMAIL?.trim();
+export const smtpSummary = () => brevoApiConfigured()
+  ? { host: 'api.brevo.com', port: 443, secure: true, user: undefined, from: process.env.BREVO_FROM_EMAIL, provider: 'brevo-api', source: 'env' }
+  : null;
 /** Throws a readable error if the server rejects the connection / credentials. */
 export const verifySmtp = async (c: SmtpCfg) => { await build(c).verify(); };
 
-const logoPath = [path.resolve(process.cwd(), 'backend/assets/adrs-logo.webp'), path.resolve(process.cwd(), 'assets/adrs-logo.webp')].find((p) => fs.existsSync(p));
+// Brevo does not accept WEBP inline attachments. Use the PNG logo for both
+// Brevo API and SMTP messages so logo delivery works after deployment too.
+const logoPath = [
+  path.resolve(process.cwd(), 'backend/assets/logo.png'),
+  path.resolve(process.cwd(), 'assets/logo.png'),
+  path.resolve(process.cwd(), 'backend/assets/adrs-logo.webp'),
+  path.resolve(process.cwd(), 'assets/adrs-logo.webp'),
+].find((p) => fs.existsSync(p));
+const logoFilename = logoPath?.toLowerCase().endsWith('.png') ? 'adrs-logo.png' : 'adrs-logo.webp';
 const wrap = (title: string, bodyHtml: string) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" /></head><body style="margin:0;background:#f4f6fb;font-family:Segoe UI,Arial,sans-serif;color:#1b2237;font-size:14px;line-height:1.45">
 <div style="max-width:520px;margin:12px auto;background:#fff;border:1px solid #e3e7f0;border-radius:10px;overflow:hidden;font-size:14px">
 <div style="background:#2f5bea;padding:12px 16px;text-align:center"><img src="cid:adrs-logo" alt="ADRS Innovation &amp; Tech" style="display:inline-block;width:160px;max-width:70%;height:auto;max-height:58px;object-fit:contain;object-position:center" /></div>
@@ -57,7 +68,7 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
     const fromName = process.env.BREVO_FROM_NAME || 'ADRS HRMS';
     const html = htmlOverride ?? wrap(title, bodyHtml);
     const payload: any = { sender: { email: fromEmail, name: fromName }, to: [{ email: to }], subject, htmlContent: html, textContent: text };
-    if (logoPath) payload.attachment = [{ name: 'adrs-logo.webp', content: fs.readFileSync(logoPath).toString('base64') }];
+    if (logoPath) payload.attachment = [{ name: logoFilename, content: fs.readFileSync(logoPath).toString('base64') }];
     try {
       const response = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY!, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(payload) });
       if (!response.ok) { const detail = await response.text(); throw new Error(`Brevo API ${response.status}: ${detail.slice(0, 240)}`); }
@@ -72,7 +83,7 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
   try {
     await getTransport().sendMail({
       from: c.from || c.user, to, subject, text, html: htmlOverride ?? wrap(title, bodyHtml),
-      ...(logoPath ? { attachments: [{ filename: 'adrs-logo.webp', path: logoPath, cid: 'adrs-logo' }] } : {}),
+      ...(logoPath ? { attachments: [{ filename: logoFilename, path: logoPath, cid: 'adrs-logo' }] } : {}),
     });
     lastMailError = '';
     return true;
