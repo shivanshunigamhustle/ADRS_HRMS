@@ -30,9 +30,10 @@ const build = (c: SmtpCfg) =>
     connectionTimeout: 10_000, greetingTimeout: 10_000, socketTimeout: 15_000, // never hang a login on a bad mail server
   });
 const getTransport = () => (transport ??= build(cfg()!));
+const brevoApiConfigured = () => !!process.env.BREVO_API_KEY;
 
-export const emailConfigured = () => !!cfg();
-export const smtpSummary = () => { const c = cfg(); return c && { host: c.host, port: c.port, secure: c.secure, user: c.user, from: c.from, provider: 'gmail-smtp', source: envCfg() ? 'env' : 'app' }; };
+export const emailConfigured = () => brevoApiConfigured() || !!cfg();
+export const smtpSummary = () => { const c = cfg(); return brevoApiConfigured() ? { host: 'api.brevo.com', port: 443, secure: true, user: undefined, from: process.env.BREVO_FROM_EMAIL, provider: 'brevo-api', source: 'env' } : c && { host: c.host, port: c.port, secure: c.secure, user: c.user, from: c.from, provider: 'smtp', source: envCfg() ? 'env' : 'app' }; };
 /** Throws a readable error if the server rejects the connection / credentials. */
 export const verifySmtp = async (c: SmtpCfg) => { await build(c).verify(); };
 
@@ -49,6 +50,23 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
     lastMailError = 'SMTP is not configured on the backend.';
     if (process.env.NODE_ENV !== 'test') console.log(`\n[email — SMTP not configured, printed instead]\n  To: ${to}\n  Subject: ${subject}\n  ${text}\n`);
     return false;
+  }
+  if (brevoApiConfigured()) {
+    const configuredFrom = process.env.BREVO_FROM_EMAIL || '';
+    const fromEmail = configuredFrom.trim();
+    const fromName = process.env.BREVO_FROM_NAME || 'ADRS HRMS';
+    const html = htmlOverride ?? wrap(title, bodyHtml);
+    const payload: any = { sender: { email: fromEmail, name: fromName }, to: [{ email: to }], subject, htmlContent: html, textContent: text };
+    if (logoPath) payload.attachment = [{ name: 'adrs-logo.webp', content: fs.readFileSync(logoPath).toString('base64') }];
+    try {
+      const response = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY!, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(payload) });
+      if (!response.ok) { const detail = await response.text(); throw new Error(`Brevo API ${response.status}: ${detail.slice(0, 240)}`); }
+      lastMailError = '';
+      return true;
+    } catch (e: any) {
+      lastMailError = e?.message || 'Brevo API delivery failed.';
+      throw e;
+    }
   }
   const c = cfg()!;
   try {
