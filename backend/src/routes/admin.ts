@@ -3,7 +3,7 @@ import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
 import { z } from 'zod';
-import { prisma, h, bad, notFound, R, ROLES, MAX_SUPER_ADMINS, audit, settings, resetSettingsCache, DEFAULT_SETTINGS, PANEL, notifyUser } from '../core.js';
+import { prisma, h, bad, forbidden, notFound, R, ROLES, MAX_SUPER_ADMINS, audit, settings, resetSettingsCache, DEFAULT_SETTINGS, PANEL, notifyUser } from '../core.js';
 import { auth, requireRoles, me } from '../auth.js';
 import { runEscalations } from '../approvals.js';
 import { tempPassword, emailCredentials } from './employees.js';
@@ -32,9 +32,15 @@ router.patch(
   requireRoles(...USER_MANAGERS),
   h(async (req, res) => {
     const actor = me(req);
-    const b = z.object({ status: z.enum(['ACTIVE', 'INACTIVE']).optional(), role: z.string().optional(), unlock: z.boolean().optional(), resetPassword: z.boolean().optional() }).parse(req.body);
+    const b = z.object({ status: z.enum(['ACTIVE', 'INACTIVE']).optional(), role: z.string().optional(), email: z.string().email().optional(), unlock: z.boolean().optional(), resetPassword: z.boolean().optional() }).parse(req.body);
     const u = await prisma.user.findUnique({ where: { id: req.params.id } });
     if (!u) throw notFound();
+    if (b.email && actor.role !== 'SUPER_ADMIN') throw forbidden('Only a Super Admin can change account email');
+    const nextEmail = b.email?.toLowerCase();
+    if (nextEmail && nextEmail !== u.email.toLowerCase()) {
+      const existing = await prisma.user.findUnique({ where: { email: nextEmail } });
+      if (existing && existing.id !== u.id) throw bad('Email already in use');
+    }
     if (u.role === 'SUPER_ADMIN' && actor.role !== 'SUPER_ADMIN') throw bad('Only the Super Admin can manage the Super Admin account');
     if (b.role) {
       if (!['SUPER_ADMIN', 'HR_HEAD'].includes(actor.role)) throw bad('Only the HR Head can change roles');
@@ -47,9 +53,11 @@ router.patch(
     if (b.status) data.status = b.status;
     if (b.role) data.role = b.role;
     if (b.unlock) { data.failedLogins = 0; data.lockedUntil = null; }
+    if (nextEmail) data.email = nextEmail;
     let pw: string | undefined;
     if (b.resetPassword) { pw = tempPassword(); data.passwordHash = await bcrypt.hash(pw, 10); data.mustChangePassword = true; }
     await prisma.user.update({ where: { id: u.id }, data });
+    if (nextEmail) await prisma.employee.updateMany({ where: { user: { id: u.id } }, data: { email: nextEmail } });
     const emailed = pw ? await emailCredentials(u.email, b.role ?? u.role, pw) : undefined;
     if (pw) await notifyUser(u.id, 'Login details updated', 'A new temporary password was sent to your email.', '/profile-settings');
     await audit(actor, 'USER_UPDATE', 'User', u.id, { status: u.status, role: u.role }, { ...b, resetPassword: !!b.resetPassword });

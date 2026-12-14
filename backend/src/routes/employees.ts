@@ -12,7 +12,7 @@ import {
 import { auth, requireRoles, me, meEmp, isManagerOf } from '../auth.js';
 import { createRequest, registerHandler } from '../approvals.js';
 import { initLeaveBalances } from './leave.js';
-import { credentialsMail, smtpLastError } from '../mailer.js';
+import { credentialsMail, smtpLastError, type EmployeeMailDetails } from '../mailer.js';
 import { seedItRoles } from '../itRoles.js';
 
 export const router = Router();
@@ -55,7 +55,7 @@ export async function nextEmpCode() {
 }
 export const tempPassword = () => crypto.randomBytes(6).toString('base64url') + 'Aa1!';
 /** e-mails login credentials; returns whether a real e-mail was delivered (false = SMTP not configured / failed) */
-export const emailCredentials = (email: string, role: string, pw: string) => credentialsMail(email, role, pw).catch((e) => { console.error('[credentials mail]', e.message); return false; });
+export const emailCredentials = (email: string, role: string, pw: string, details?: EmployeeMailDetails) => credentialsMail(email, role, pw, undefined, details).catch((e) => { console.error('[credentials mail]', e.message); return false; });
 
 const ONBOARDING = [
   ['Issue laptop and set up official e-mail / workspace account', 'IT'],
@@ -330,7 +330,8 @@ export async function createEmployee(actor: { userId?: string; email?: string; r
   for (const [title, owner] of ONBOARDING) await prisma.onboardingTask.create({ data: { empId: emp.id, title, owner, dueDate: emp.doj } });
   await prisma.lifecycleEvent.create({ data: { empId: emp.id, type: 'JOINED', detail: 'Joined organisation', effective: emp.doj } });
   await audit(actor, 'CREATE', 'Employee', emp.id, undefined, { empCode: emp.empCode, name: emp.name });
-  const emailed = await emailCredentials(emp.email, role, pw);
+  const mailDetails = await prisma.employee.findUnique({ where: { id: emp.id }, include: { department: true, designation: true } });
+  const emailed = await emailCredentials(emp.email, role, pw, { name: emp.name, empCode: emp.empCode, department: mailDetails?.department?.name, designation: mailDetails?.designation?.name, doj: emp.doj });
   await notifyUser(account.id, 'Your ADRS HRMS account is ready', 'Login credentials were sent to your email. Change the temporary password at first sign-in.', '/profile-settings');
   return { employee: serialize(emp), tempPassword: pw, emailed, note: 'Share the temporary password securely; user must change it at first login.' };
 }
@@ -344,11 +345,11 @@ router.post(
   '/employees/:id/resend-credentials',
   requireRoles(...R.HR_MANAGE),
   h(async (req, res) => {
-    const emp = await prisma.employee.findUnique({ where: { id: req.params.id }, include: { user: true } });
+    const emp = await prisma.employee.findUnique({ where: { id: req.params.id }, include: { user: true, department: true, designation: true } });
     if (!emp || !emp.user) throw notFound('Employee account not found');
     const pw = tempPassword();
     await prisma.user.update({ where: { id: emp.user.id }, data: { passwordHash: await bcrypt.hash(pw, 10), mustChangePassword: true, failedLogins: 0, lockedUntil: null } });
-    const emailed = await emailCredentials(emp.email, emp.user.role, pw);
+    const emailed = await emailCredentials(emp.email, emp.user.role, pw, { name: emp.name, empCode: emp.empCode, department: emp.department?.name, designation: emp.designation?.name, doj: emp.doj });
     await notifyUser(emp.user.id, 'Login details re-sent', 'A new temporary password was sent to your email. Change it at first sign-in.', '/profile-settings');
     await audit(me(req), 'CREDENTIALS_RESENT', 'Employee', emp.id, undefined, { email: emp.email, emailed });
     res.json({ ok: true, emailed, email: emp.email, emailError: emailed ? undefined : smtpLastError() });

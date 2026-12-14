@@ -27,6 +27,7 @@ export function Users() {
           { key: 'x', label: '', render: (u: any) => can && (u.role !== 'SUPER_ADMIN' || user!.role === 'SUPER_ADMIN') ? <div className="row gap wrap">
             <Btn className="sm" onClick={() => run(async () => { await api.patch(`/admin/users/${u.id}`, { status: u.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }); s.reload(); }, 'Updated')}>{u.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</Btn>
             {u.locked && <Btn className="sm" onClick={() => run(async () => { await api.patch(`/admin/users/${u.id}`, { unlock: true }); s.reload(); }, 'Unlocked')}>Unlock</Btn>}
+            {isSuper && u.email === user!.email && <Btn className="sm" onClick={() => { const email = prompt('New login email:', u.email)?.trim(); if (email && email !== u.email) run(async () => { await api.patch(`/admin/users/${u.id}`, { email }); s.reload(); }, 'Email updated — use the new email next time you sign in'); }}>Change email</Btn>}
             <Btn className="sm" onClick={() => run(async () => { const r = await api.patch(`/admin/users/${u.id}`, { resetPassword: true }); setShown({ email: u.email, pw: r.tempPassword, emailed: r.emailed }); })}>Reset password</Btn>
             {roleAdmin && (u.role !== 'SUPER_ADMIN' || isSuper) && u.email !== user!.email && <Btn className="sm" onClick={() => setRole(u)}>Role</Btn>}</div> : null }]} rows={rows} />}</Async></Card>
       ) : (

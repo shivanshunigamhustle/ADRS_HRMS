@@ -6,7 +6,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import PDFDocument from 'pdfkit';
 
-const LOGO_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/logo.png');
+// Use the approved ADRS logo from the frontend reference asset in payslip PDFs.
+// Keep the backend asset as a deployment fallback when only the backend is packaged.
+const LOGO_PATH = [
+  path.resolve(process.cwd(), 'frontend/public/adrs-logo-reference.png'),
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/logo.png'),
+].find((p) => fs.existsSync(p))!;
 const LOGO_PNG = fs.existsSync(LOGO_PATH) ? fs.readFileSync(LOGO_PATH) : null;
 const WATERMARK_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../assets/payroll-watermark.png');
 const WATERMARK_PNG = fs.existsSync(WATERMARK_PATH) ? fs.readFileSync(WATERMARK_PATH) : null;

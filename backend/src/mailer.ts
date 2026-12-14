@@ -43,6 +43,7 @@ export const verifySmtp = async (c: SmtpCfg) => { await build(c).verify(); };
 // Brevo does not accept WEBP inline attachments. Use the PNG logo for both
 // Brevo API and SMTP messages so logo delivery works after deployment too.
 const logoPath = [
+  path.resolve(process.cwd(), 'frontend/public/adrs-logo-reference.png'),
   path.resolve(process.cwd(), 'backend/assets/logo.png'),
   path.resolve(process.cwd(), 'assets/logo.png'),
   path.resolve(process.cwd(), 'backend/assets/adrs-logo.webp'),
@@ -67,8 +68,11 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
     const fromEmail = configuredFrom.trim();
     const fromName = process.env.BREVO_FROM_NAME || 'ADRS HRMS';
     const html = htmlOverride ?? wrap(title, bodyHtml);
-    const payload: any = { sender: { email: fromEmail, name: fromName }, to: [{ email: to }], subject, htmlContent: html, textContent: text };
-    if (logoPath) payload.attachment = [{ name: logoFilename, content: fs.readFileSync(logoPath).toString('base64') }];
+  // Use a public HTTPS image URL. Many email clients block data: URLs and
+  // Brevo attachments are shown separately instead of at the top of the mail.
+  const logoUrl = process.env.BREVO_LOGO_URL || (process.env.APP_URL ? new URL('/adrs-logo-reference.png', process.env.APP_URL).toString() : '');
+  const inlineHtml = logoUrl ? html.replaceAll('cid:adrs-logo', logoUrl) : html;
+  const payload: any = { sender: { email: fromEmail, name: fromName }, to: [{ email: to }], subject, htmlContent: inlineHtml, textContent: text };
     try {
       const response = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY!, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(payload) });
       if (!response.ok) { const detail = await response.text(); throw new Error(`Brevo API ${response.status}: ${detail.slice(0, 240)}`); }
@@ -103,9 +107,17 @@ const credentialsHtml = (to: string, role: string, tempPassword: string, appUrl:
 <div style="margin-top:20px;padding:14px 16px;background:#eaf4ff;border-radius:12px;text-align:left;color:#1452c1;font-size:15px;font-weight:700">ⓘ &nbsp; Choose a new password the first time you sign in.</div>
 <hr style="border:0;border-top:1px solid #dbe3f0;margin:26px 0 16px"/><p style="margin:0;color:#7a86a1;font-size:12px;font-style:italic">Confidential — intended for authorised users only.</p></div></div></body></html>`;
 
-export const credentialsMail = (to: string, role: string, tempPassword: string, appUrl = process.env.APP_URL || 'http://localhost:5173') =>
+export interface EmployeeMailDetails {
+  name?: string;
+  empCode?: string;
+  department?: string;
+  designation?: string;
+  doj?: string;
+}
+
+export const credentialsMail = (to: string, role: string, tempPassword: string, appUrl = process.env.APP_URL || 'http://localhost:5173', details?: EmployeeMailDetails) =>
   sendMail(to, 'Your ADRS HRMS account', 'Your account is ready',
-    `<p>An ADRS HRMS account was created for you with the role <b>${role.replace(/_/g, ' ')}</b>.</p><p>Sign in at <a href="${appUrl}">${appUrl}</a></p><table style="margin:12px 0"><tr><td style="color:#667089;padding-right:12px">Login</td><td><b>${to}</b></td></tr><tr><td style="color:#667089;padding-right:12px">Temporary password</td><td><b style="font-family:monospace">${tempPassword}</b></td></tr></table><p>You will be asked to choose a new password the first time you sign in.</p>`,
+    `<p>Hello${details?.name ? ` <b>${details.name}</b>` : ''},</p><p>Your ADRS HRMS account is ready with the role <b>${role.replace(/_/g, ' ')}</b>.</p>${details ? `<table style="margin:12px 0"><tr><td style="color:#667089;padding-right:18px">Employee ID</td><td><b>${details.empCode ?? '-'}</b></td></tr><tr><td style="color:#667089;padding-right:18px">Department</td><td><b>${details.department ?? '-'}</b></td></tr><tr><td style="color:#667089;padding-right:18px">Designation</td><td><b>${details.designation ?? '-'}</b></td></tr><tr><td style="color:#667089;padding-right:18px">Joining date</td><td><b>${details.doj ?? '-'}</b></td></tr></table>` : ''}<p>Sign in at <a href="${appUrl}">${appUrl}</a></p><table style="margin:12px 0"><tr><td style="color:#667089;padding-right:12px">Login</td><td><b>${to}</b></td></tr><tr><td style="color:#667089;padding-right:12px">Temporary password</td><td><b style="font-family:monospace">${tempPassword}</b></td></tr></table><p>You will be asked to choose a new password the first time you sign in.</p>`,
     `An ADRS HRMS account was created for you (${role}). Sign in at ${appUrl} with ${to} and temporary password ${tempPassword}. You must change it at first login.`);
 
 export const notificationMail = (to: string, title: string, body?: string | null) =>
