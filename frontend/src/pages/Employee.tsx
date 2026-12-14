@@ -304,6 +304,14 @@ export function Payslips() {
     </>
   );
 }
+// ================= Notifications =================
+export function Notifications() {
+  const s = useLoad(() => api.get<{ unread: number; items: any[] }>('/notifications'), []);
+  const { run } = useAction();
+  const mark = (id?: string) => run(async () => { await api.post('/notifications/read', id ? { id } : {}); s.reload(); }, id ? 'Notification marked as read' : 'All notifications marked as read');
+  return <><PageHeader title="Notifications" sub="Updates about your account, work and approvals" actions={<Btn disabled={!s.data?.unread} onClick={() => mark()}>Mark all as read</Btn>} /><Card pad={false}><Async state={s} empty="No notifications yet.">{(d: any) => <div className="list">{d.items.map((n: any) => <button key={n.id} className={`item ${n.read ? '' : 'unread'}`} style={{ display: 'block', width: '100%', textAlign: 'left', border: 0, borderBottom: '1px solid var(--line)', background: 'transparent', padding: '16px 20px', cursor: n.read ? 'default' : 'pointer' }} onClick={() => !n.read && mark(n.id)}><div className="row between"><b>{n.title}</b><small className="muted">{fmtDateTime(n.createdAt)}</small></div>{n.body && <div className="muted mt">{n.body}</div>}{!n.read && <small style={{ color: 'var(--primary)' }}>Unread · click to mark as read</small>}</button>)}</div>}</Async></Card></>;
+}
+
 function PayslipModal({ period, onClose }: { period: string; onClose: () => void }) {
   const s = useLoad(() => api.get(`/me/payslips/${period}`), [period]);
   const { run } = useAction();

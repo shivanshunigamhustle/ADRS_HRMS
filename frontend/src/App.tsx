@@ -17,7 +17,7 @@ import * as It from './pages/It';
 
 const ICON: Record<string, LucideIcon> = {
   '/': LayoutDashboard, '/today': Sun, '/attendance': Clock, '/leave': Plane, '/tasks': ListChecks, '/worklogs': PencilLine, '/timesheets': Table2, '/payslips': IndianRupee, '/claims': Wallet,
-  '/profile': UserRound, '/profile-settings': Settings2, '/performance': Star, '/assets': Laptop, '/exit': DoorOpen, '/approvals': CheckCheck, '/team': UsersRound, '/employees': Users, '/teams': Network, '/recruitment': UserPlus,
+  '/profile': UserRound, '/profile-settings': Settings2, '/notifications': BellIcon, '/performance': Star, '/assets': Laptop, '/exit': DoorOpen, '/approvals': CheckCheck, '/team': UsersRound, '/employees': Users, '/teams': Network, '/recruitment': UserPlus,
   '/attendance-admin': CalendarCheck, '/leave-admin': CalendarDays, '/payroll': IndianRupee, '/clients': Building2, '/oversight': Eye, '/hr-performance': Trophy, '/asset-register': Boxes, '/exits': DoorOpen,
   '/users': ShieldCheck, '/org': Building2, '/approval-matrix': GitBranch, '/settings': SlidersHorizontal, '/audit': ScrollText, '/health': HeartPulse, '/projects': FolderKanban, '/skills': Award, '/referrals': Gift, '/resources': Contact, '/requests': UserPlus,
   '/client-timesheets': Table2, '/contracts': FileText, '/client-users': Users, '/directory': Contact, '/announcements': Megaphone, '/tickets': LifeBuoy, '/reports': BarChart3,
@@ -45,6 +45,7 @@ const ROUTES: RouteDef[] = [
   { path: '/claims', label: 'Claims & loans', group: 'My Pay', show: isEmp, el: <Me.Claims /> },
   { path: '/profile', label: 'My profile', group: 'Me', show: isEmp, el: <Me.Profile /> },
   { path: '/profile-settings', label: 'Profile settings', group: 'Me', show: isEmp, el: <Me.ProfileSettings /> },
+  { path: '/notifications', label: 'Notifications', group: 'Me', show: (u) => isEmp(u) || u.role === 'SUPER_ADMIN', el: <Me.Notifications /> },
   { path: '/skills', label: 'Skills & certs', group: 'Me', show: (u) => isEmp(u) || ['SUPER_ADMIN', 'ADMIN_VIEWER', 'RECRUITER'].includes(u.role), el: <It.Skills /> },
   { path: '/referrals', label: 'Referrals', group: 'Me', show: isEmp, el: <It.Referrals /> },
   { path: '/performance', label: 'Performance', group: 'Me', show: isEmp, el: <Me.Performance /> },

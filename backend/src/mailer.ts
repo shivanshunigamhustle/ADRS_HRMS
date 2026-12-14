@@ -67,12 +67,13 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
     const configuredFrom = process.env.BREVO_FROM_EMAIL || '';
     const fromEmail = configuredFrom.trim();
     const fromName = process.env.BREVO_FROM_NAME || 'ADRS HRMS';
+  const replyTo = (process.env.BREVO_REPLY_TO_EMAIL || fromEmail).trim();
     const html = htmlOverride ?? wrap(title, bodyHtml);
   // Use a public HTTPS image URL. Many email clients block data: URLs and
   // Brevo attachments are shown separately instead of at the top of the mail.
   const logoUrl = process.env.BREVO_LOGO_URL || (process.env.APP_URL ? new URL('/adrs-logo-reference.png', process.env.APP_URL).toString() : '');
   const inlineHtml = logoUrl ? html.replaceAll('cid:adrs-logo', logoUrl) : html;
-  const payload: any = { sender: { email: fromEmail, name: fromName }, to: [{ email: to }], subject, htmlContent: inlineHtml, textContent: text };
+  const payload: any = { sender: { email: fromEmail, name: fromName }, replyTo: { email: replyTo }, to: [{ email: to }], subject, htmlContent: inlineHtml, textContent: text };
     try {
       const response = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY!, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(payload) });
       if (!response.ok) { const detail = await response.text(); throw new Error(`Brevo API ${response.status}: ${detail.slice(0, 240)}`); }
