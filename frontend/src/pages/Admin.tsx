@@ -9,6 +9,7 @@ export function Users() {
   const s = useLoad(() => api.get<any[]>('/admin/users'), []);
   const pm = useLoad(() => api.get('/admin/permission-matrix').catch(() => null), []);
   const [tab, setTab] = useState('users');
+  const [accountTab, setAccountTab] = useState<'employees' | 'access' | 'super'>('employees');
   const [add, setAdd] = useState(false);
   const [role, setRole] = useState<any>(null);
   const [shown, setShown] = useState<{ email: string; pw: string; emailed?: boolean } | null>(null);
@@ -22,14 +23,15 @@ export function Users() {
       <PageHeader title="Users & roles" sub="Account control, unlock, password reset and role assignment" actions={roleAdmin && <Btn kind="primary" onClick={() => setAdd(true)}>Add user (no employee record)</Btn>} />
       <div className="alert info">Up to <b>5 people</b> can have <b>Super Admin</b> access (only a Super Admin can grant it). To remove access, use <b>Deactivate</b> or change the user&apos;s role; accounts are not permanently deleted so payroll, approvals and audit history remain available. The <b>HR Head</b> manages every other account: onboard people from <b>Employees</b> (choose their role and who they report to) so they get a profile, payslips and approvals; use <b>Add user</b> here only for accounts with no employee record. Credentials are e-mailed automatically once e-mail is set up.</div>
       <Tabs tabs={[{ key: 'users', label: 'Users' }, { key: 'matrix', label: 'Permission matrix' }]} value={tab} onChange={setTab} />
-      {tab === 'users' ? (
+      {tab === 'users' ? (<>
+        <Tabs tabs={[{ key: 'employees', label: 'Employees' }, { key: 'access', label: 'Website access' }, { key: 'super', label: 'Super Admins' }]} value={accountTab} onChange={(v) => setAccountTab(v as typeof accountTab)} />
         <Card pad={false}><Async state={s}>{(rows) => <Table search cols={[{ key: 'name', label: 'Name', render: (u: any) => <b>{u.name ?? '—'}</b> }, { key: 'email', label: 'Email' }, { key: 'role', label: 'Role', render: (u: any) => title(u.role) }, { key: 'panel', label: 'Panel', render: (u: any) => title(u.panel) }, { key: 'status', label: 'Status', render: (u: any) => <Badge v={u.locked ? 'BLOCKED' : u.status} text={u.locked ? 'Locked' : undefined} /> }, { key: 'lastLogin', label: 'Last login', render: (u: any) => fmtDateTime(u.lastLogin) },
           { key: 'x', label: '', render: (u: any) => can && (u.role !== 'SUPER_ADMIN' || user!.role === 'SUPER_ADMIN') ? <div className="row gap wrap">
             <Btn className="sm" onClick={() => run(async () => { await api.patch(`/admin/users/${u.id}`, { status: u.status === 'ACTIVE' ? 'INACTIVE' : 'ACTIVE' }); s.reload(); }, 'Updated')}>{u.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}</Btn>
             {u.locked && <Btn className="sm" onClick={() => run(async () => { await api.patch(`/admin/users/${u.id}`, { unlock: true }); s.reload(); }, 'Unlocked')}>Unlock</Btn>}
             {isSuper && u.email === user!.email && <Btn className="sm" onClick={() => { const email = prompt('New login email:', u.email)?.trim(); if (email && email !== u.email) run(async () => { await api.patch(`/admin/users/${u.id}`, { email }); s.reload(); }, 'Email updated — use the new email next time you sign in'); }}>Change email</Btn>}
             <Btn className="sm" onClick={() => run(async () => { const r = await api.patch(`/admin/users/${u.id}`, { resetPassword: true }); setShown({ email: u.email, pw: r.tempPassword, emailed: r.emailed }); })}>Reset password</Btn>
-            {roleAdmin && (u.role !== 'SUPER_ADMIN' || isSuper) && u.email !== user!.email && <Btn className="sm" onClick={() => setRole(u)}>Role</Btn>}</div> : null }]} rows={rows} />}</Async></Card>
+            {roleAdmin && (u.role !== 'SUPER_ADMIN' || isSuper) && u.email !== user!.email && <Btn className="sm" onClick={() => setRole(u)}>Role</Btn>}</div> : null }]} rows={rows.filter((u: any) => accountTab === 'super' ? u.role === 'SUPER_ADMIN' : accountTab === 'employees' ? u.role === 'EMPLOYEE' : u.role !== 'EMPLOYEE' && u.role !== 'SUPER_ADMIN')} />}</Async></Card></>
       ) : (
         <Card><Async state={pm}>{(m: any) => m ? <>
           <p className="muted">{m.note}</p>
