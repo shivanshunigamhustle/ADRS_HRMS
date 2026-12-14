@@ -270,6 +270,7 @@ function validateField(k: string, v: string) {
 }
 
 const empSchema = z.object({
+  empCode: z.string().trim().min(1).max(30).regex(/^[A-Za-z0-9_-]+$/, 'Employee ID can use letters, numbers, hyphen and underscore').optional().nullable(),
   name: z.string().min(2),
   email: z.string().email(),
   phone: z.string().regex(MOBILE_RE, 'Invalid mobile number').optional().nullable(),
@@ -319,12 +320,14 @@ const BASIC_ROLES = ['EMPLOYEE', 'HR_EXEC', 'RECRUITER', 'PAYROLL_EXEC'];
 export async function createEmployee(actor: { userId?: string; email?: string; role: string }, input: Record<string, any>) {
   const parsed = empSchema.safeParse(input);
   if (!parsed.success) throw bad(parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
-  const { role, ...b } = parsed.data;
+  const { role, empCode: requestedCode, ...b } = parsed.data;
   if (role === 'SUPER_ADMIN') await assertCanGrantSuperAdmin(actor.role);
   if (!BASIC_ROLES.includes(role) && !['SUPER_ADMIN', 'HR_HEAD'].includes(actor.role)) throw forbidden('Only the HR Head can grant this role');
   if (await prisma.user.findUnique({ where: { email: b.email.toLowerCase() } })) throw bad('A user with this email already exists');
+  const empCode = actor.role === 'SUPER_ADMIN' && requestedCode?.trim() ? requestedCode.trim() : await nextEmpCode();
+  if (await prisma.employee.findUnique({ where: { empCode } })) throw bad('Employee ID/Code already exists');
   const pw = tempPassword();
-  const emp = await prisma.employee.create({ data: { ...prepare(b), email: b.email.toLowerCase(), empCode: await nextEmpCode() } as any });
+  const emp = await prisma.employee.create({ data: { ...prepare(b), email: b.email.toLowerCase(), empCode } as any });
   const account = await prisma.user.create({ data: { email: emp.email, passwordHash: await bcrypt.hash(pw, 10), role, employeeId: emp.id, mustChangePassword: true } });
   await initLeaveBalances(emp.id, emp.doj, emp.type);
   for (const [title, owner] of ONBOARDING) await prisma.onboardingTask.create({ data: { empId: emp.id, title, owner, dueDate: emp.doj } });
