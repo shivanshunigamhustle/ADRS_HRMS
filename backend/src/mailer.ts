@@ -11,14 +11,16 @@ export interface SmtpCfg {
   from?: string;
 }
 
-// Config comes from the database (set in the app by the Super Admin) and falls back to Gmail SMTP env vars.
+// Config can be saved in the app, but explicitly supplied deployment environment
+// variables take priority. This prevents a stale database password from masking
+// the SMTP credentials configured on Render/production.
 let override: SmtpCfg | null = null;
 let transport: Transporter | null = null;
 export const setSmtp = (c: SmtpCfg | null) => { override = c; transport = null; };
-const cfg = (): SmtpCfg | null =>
-  override ?? (process.env.SMTP_HOST
-    ? { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_SECURE === 'true', user: process.env.SMTP_USER || undefined, pass: process.env.SMTP_PASS || undefined, from: process.env.SMTP_FROM || undefined }
-    : null);
+const envCfg = (): SmtpCfg | null => process.env.SMTP_HOST
+  ? { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_SECURE === 'true', user: process.env.SMTP_USER || undefined, pass: process.env.SMTP_PASS || undefined, from: process.env.SMTP_FROM || undefined }
+  : null;
+const cfg = (): SmtpCfg | null => envCfg() ?? override;
 const build = (c: SmtpCfg) =>
   nodemailer.createTransport({
     host: c.host, port: c.port, secure: c.secure,
@@ -28,7 +30,7 @@ const build = (c: SmtpCfg) =>
 const getTransport = () => (transport ??= build(cfg()!));
 
 export const emailConfigured = () => !!cfg();
-export const smtpSummary = () => { const c = cfg(); return c && { host: c.host, port: c.port, secure: c.secure, user: c.user, from: c.from, provider: 'gmail-smtp', source: override ? 'app' : 'env' }; };
+export const smtpSummary = () => { const c = cfg(); return c && { host: c.host, port: c.port, secure: c.secure, user: c.user, from: c.from, provider: 'gmail-smtp', source: envCfg() ? 'env' : 'app' }; };
 /** Throws a readable error if the server rejects the connection / credentials. */
 export const verifySmtp = async (c: SmtpCfg) => { await build(c).verify(); };
 
