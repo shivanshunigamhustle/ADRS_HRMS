@@ -12,7 +12,7 @@ import {
 import { auth, requireRoles, me, meEmp, isManagerOf } from '../auth.js';
 import { createRequest, registerHandler } from '../approvals.js';
 import { initLeaveBalances } from './leave.js';
-import { credentialsMail } from '../mailer.js';
+import { credentialsMail, smtpLastError } from '../mailer.js';
 import { seedItRoles } from '../itRoles.js';
 
 export const router = Router();
@@ -351,7 +351,31 @@ router.post(
     const emailed = await emailCredentials(emp.email, emp.user.role, pw);
     await notifyUser(emp.user.id, 'Login details re-sent', 'A new temporary password was sent to your email. Change it at first sign-in.', '/profile-settings');
     await audit(me(req), 'CREDENTIALS_RESENT', 'Employee', emp.id, undefined, { email: emp.email, emailed });
-    res.json({ ok: true, emailed, email: emp.email });
+    res.json({ ok: true, emailed, email: emp.email, emailError: emailed ? undefined : smtpLastError() });
+  }),
+);
+
+// Compensation and leave summary is intentionally restricted to Super Admins.
+router.get(
+  '/employees/:id/admin-summary',
+  requireRoles('SUPER_ADMIN'),
+  h(async (req, res) => {
+    const employee = await prisma.employee.findUnique({ where: { id: req.params.id }, select: { id: true, name: true, empCode: true } });
+    if (!employee) throw notFound('Employee not found');
+    const year = new Date().getFullYear();
+    const [balances, leaveTypes, salary, payslips] = await Promise.all([
+      prisma.leaveBalance.findMany({ where: { empId: employee.id, year } }),
+      prisma.leaveType.findMany({ select: { id: true, name: true, code: true } }),
+      prisma.salaryStructure.findFirst({ where: { empId: employee.id }, orderBy: { effectiveFrom: 'desc' } }),
+      prisma.payslip.findMany({ where: { empId: employee.id, run: { status: 'RELEASED' } }, select: { period: true, net: true, gross: true }, orderBy: { period: 'desc' } }),
+    ]);
+    res.json({
+      employee,
+      year,
+      leave: { used: balances.reduce((sum, b) => sum + b.used, 0), allocated: balances.reduce((sum, b) => sum + b.allocated, 0), byType: balances.map((b) => ({ type: leaveTypes.find((t) => t.id === b.typeId)?.name ?? b.typeId, code: leaveTypes.find((t) => t.id === b.typeId)?.code ?? b.typeId, used: b.used, allocated: b.allocated })) },
+      salary: salary ? { ctc: salary.ctc, effectiveFrom: salary.effectiveFrom, monthlyGross: salary.ctc / 12 } : null,
+      paid: { totalNet: payslips.reduce((sum, p) => sum + p.net, 0), totalGross: payslips.reduce((sum, p) => sum + p.gross, 0), payslips: payslips.length, periods: payslips.map((p) => p.period) },
+    });
   }),
 );
 
@@ -375,6 +399,23 @@ router.get(
       teams: teams.map((t) => ({ id: t.team.id, name: t.team.name, role: t.role })),
       allocations: allocations.map((a) => ({ id: a.id, client: a.contract.client.name, role: a.role, pct: a.pct, startDate: a.startDate, endDate: a.endDate, status: a.status, ...(hr && me(req).role !== 'IT_ADMIN' ? { billRate: a.billRate } : {}) })),
     });
+  }),
+);
+
+// Keep payroll, approvals and audit history intact; "delete" is a controlled deactivation.
+router.delete(
+  '/employees/:id',
+  requireRoles('SUPER_ADMIN'),
+  h(async (req, res) => {
+    const e = await prisma.employee.findUnique({ where: { id: req.params.id }, include: { user: true } });
+    if (!e) throw notFound('Employee not found');
+    const actor = me(req);
+    if (actor.empId === e.id || actor.userId === e.user?.id) throw bad('You cannot delete your own account');
+    if (e.user?.role === 'SUPER_ADMIN' && await prisma.user.count({ where: { role: 'SUPER_ADMIN', status: 'ACTIVE' } }) <= 1) throw bad('At least one Super Admin account must remain active');
+    await prisma.employee.update({ where: { id: e.id }, data: { status: 'EXITED', exitDate: today() } });
+    if (e.user) await prisma.user.update({ where: { id: e.user.id }, data: { status: 'INACTIVE' } });
+    await audit(actor, 'DEACTIVATE_EMPLOYEE', 'Employee', e.id, { status: e.status }, { status: 'EXITED' });
+    res.json({ ok: true, status: 'EXITED' });
   }),
 );
 

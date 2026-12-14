@@ -48,7 +48,11 @@ export async function createRequest(p: {
   const requester = await prisma.user.findUnique({ where: { employeeId: p.requesterId } });
   type S = { level: string; approverId?: string; approverRole?: string };
   const steps: S[] = [];
-  for (const t of tokens) {
+  // Employees without a reporting manager use the shared Super Admin queue.
+  // This keeps approvals actionable when the organisation does not use an L1 hierarchy.
+  if (!chain.length) {
+    steps.push({ level: 'ADMIN', approverRole: 'SUPER_ADMIN' });
+  } else for (const t of tokens) {
     const m2 = /^L(\d+)$/.exec(t);
     if (m2) {
       const approver = chain[Number(m2[1]) - 1];

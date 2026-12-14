@@ -9,6 +9,24 @@ import { monthStatusesBulk } from './attendance.js';
 export const router = Router();
 router.use(auth);
 
+async function addApprovalActors(rows: any[]) {
+  const ids = [...new Set(rows.flatMap((r) => (r.steps ?? []).map((s: any) => s.actedById).filter(Boolean)))];
+  if (!ids.length) return rows;
+  const [users, admins] = await Promise.all([
+    prisma.user.findMany({ where: { id: { in: ids as string[] } }, include: { employee: { select: { name: true, empCode: true } } } }),
+    prisma.user.findMany({ where: { role: 'SUPER_ADMIN' }, select: { id: true }, orderBy: { createdAt: 'asc' } }),
+  ]);
+  const byId = new Map(users.map((u) => [u.id, u]));
+  const adminNo = new Map(admins.map((u, i) => [u.id, `SA-${String(i + 1).padStart(3, '0')}`]));
+  return rows.map((r) => ({
+    ...r,
+    steps: (r.steps ?? []).map((s: any) => {
+      const u = s.actedById ? byId.get(s.actedById) : null;
+      return { ...s, actedBy: u ? { name: u.employee?.name ?? u.email, number: u.employee?.empCode ?? adminNo.get(u.id) ?? 'SA-ADMIN', email: u.email } : null };
+    }),
+  }));
+}
+
 // ============ approvals ============
 router.get(
   '/approvals/inbox',
@@ -22,7 +40,7 @@ router.get(
   '/approvals/mine',
   h(async (req, res) => {
     const rows = await prisma.request.findMany({ where: { requesterId: meEmp(req) }, include: { steps: { orderBy: { stepNo: 'asc' } } }, orderBy: { createdAt: 'desc' }, take: 100 });
-    res.json(rows.map((r) => ({ ...r, payload: JSON.parse(r.payload) })));
+    res.json(await addApprovalActors(rows.map((r) => ({ ...r, payload: JSON.parse(r.payload) }))));
   }),
 );
 router.get(
@@ -30,7 +48,9 @@ router.get(
   h(async (req, res) => {
     const u = me(req);
     const steps = await prisma.approvalStep.findMany({ where: { actedById: u.userId }, include: { request: true }, orderBy: { actedAt: 'desc' }, take: 100 });
-    res.json(steps.map((s) => ({ level: s.level, status: s.status, comment: s.comment, actedAt: s.actedAt, summary: s.request.summary, type: s.request.type, requestStatus: s.request.status })));
+    const rows = steps.map((s) => ({ level: s.level, status: s.status, comment: s.comment, actedAt: s.actedAt, actedById: s.actedById, steps: [{ ...s, actedById: s.actedById }], summary: s.request.summary, type: s.request.type, requestStatus: s.request.status }));
+    const enriched = await addApprovalActors(rows);
+    res.json(enriched.map((r) => ({ ...r, actedBy: r.steps[0]?.actedBy })));
   }),
 );
 router.get(
@@ -39,7 +59,7 @@ router.get(
   h(async (req, res) => {
     const rows = await prisma.request.findMany({ where: req.query.status ? { status: String(req.query.status) } : {}, include: { steps: { orderBy: { stepNo: 'asc' } } }, orderBy: { createdAt: 'desc' }, take: 200 });
     const emps = await prisma.employee.findMany({ where: { id: { in: rows.map((r) => r.requesterId) } }, select: { id: true, name: true } });
-    res.json(rows.map((r) => ({ ...r, payload: undefined, requester: emps.find((e) => e.id === r.requesterId)?.name })));
+    res.json(await addApprovalActors(rows.map((r) => ({ ...r, payload: undefined, requester: emps.find((e) => e.id === r.requesterId)?.name }))));
   }),
 );
 router.get('/approvals/:id/chain', h(async (req, res) => res.json(await describeChain(req.params.id))));

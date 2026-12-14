@@ -16,7 +16,9 @@ export interface SmtpCfg {
 // the SMTP credentials configured on Render/production.
 let override: SmtpCfg | null = null;
 let transport: Transporter | null = null;
+let lastMailError = '';
 export const setSmtp = (c: SmtpCfg | null) => { override = c; transport = null; };
+export const smtpLastError = () => lastMailError;
 const envCfg = (): SmtpCfg | null => process.env.SMTP_HOST
   ? { host: process.env.SMTP_HOST, port: Number(process.env.SMTP_PORT || 587), secure: process.env.SMTP_SECURE === 'true', user: process.env.SMTP_USER || undefined, pass: process.env.SMTP_PASS || undefined, from: process.env.SMTP_FROM || undefined }
   : null;
@@ -44,15 +46,22 @@ const wrap = (title: string, bodyHtml: string) => `<!doctype html><html><head><m
 /** Sends an e-mail. With no SMTP configured it prints the message to the console (dev) and returns false. */
 export async function sendMail(to: string, subject: string, title: string, bodyHtml: string, text: string, htmlOverride?: string): Promise<boolean> {
   if (!emailConfigured()) {
+    lastMailError = 'SMTP is not configured on the backend.';
     if (process.env.NODE_ENV !== 'test') console.log(`\n[email — SMTP not configured, printed instead]\n  To: ${to}\n  Subject: ${subject}\n  ${text}\n`);
     return false;
   }
   const c = cfg()!;
-  await getTransport().sendMail({
-    from: c.from || c.user, to, subject, text, html: htmlOverride ?? wrap(title, bodyHtml),
-    ...(logoPath ? { attachments: [{ filename: 'adrs-logo.webp', path: logoPath, cid: 'adrs-logo' }] } : {}),
-  });
-  return true;
+  try {
+    await getTransport().sendMail({
+      from: c.from || c.user, to, subject, text, html: htmlOverride ?? wrap(title, bodyHtml),
+      ...(logoPath ? { attachments: [{ filename: 'adrs-logo.webp', path: logoPath, cid: 'adrs-logo' }] } : {}),
+    });
+    lastMailError = '';
+    return true;
+  } catch (e: any) {
+    lastMailError = e?.message || 'SMTP delivery failed.';
+    throw e;
+  }
 }
 
 const credentialsHtml = (to: string, role: string, tempPassword: string, appUrl: string) => `<!doctype html><html><body style="margin:0;background:#f4f8ff;font-family:Segoe UI,Arial,sans-serif;color:#17213d;padding:24px 10px">

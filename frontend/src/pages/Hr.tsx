@@ -8,9 +8,6 @@ import { UploadModal } from './Employee';
 
 const opts = (rows: any[] | null | undefined, label: (r: any) => string = (r) => r.name) => (rows ?? []).map((r) => ({ value: r.id, label: label(r) }));
 const BRANCH_OPTIONS = [{ value: 'Jabalpur', label: 'Jabalpur' }, { value: 'Bhopal', label: 'Bhopal' }];
-const managerOpts = (rows: any[] | null | undefined) => (rows ?? [])
-  .filter((e) => ['SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC'].includes(e.userRole) || (e._count?.reports ?? 0) > 0)
-  .map((e) => ({ value: e.id, label: `${e.name} (${e.empCode})` }));
 
 // ================= Employees =================
 export function Employees() {
@@ -34,7 +31,6 @@ export function Employees() {
         { name: 'dob', label: 'Date of birth', type: 'date' }, { name: 'doj', label: 'Date of joining', type: 'date', required: true }, { name: 'location', label: 'Branch', type: 'select', options: BRANCH_OPTIONS, required: true },
         { name: 'type', label: 'Employment type', type: 'select', options: ['PERMANENT', 'CONTRACT', 'INTERN', 'CONSULTANT'].map((x) => ({ value: x, label: title(x) })) },
         { name: 'departmentId', label: 'Department', type: 'select', options: opts(depts.data) }, { name: 'designationId', label: 'Designation', type: 'select', options: opts(desigs.data) },
-        { name: 'managerId', label: 'Reporting manager (L1 approver)', type: 'select', options: managerOpts(s.data) },
         { name: 'role', label: 'System role', type: 'select', options: [{ value: 'EMPLOYEE', label: 'Employee' }, { value: 'HR_EXEC', label: 'HR Executive' }, { value: 'RECRUITER', label: 'Recruiter' }, { value: 'PAYROLL_EXEC', label: 'Payroll Executive' }, ...(['SUPER_ADMIN', 'HR_HEAD'].includes(user!.role) ? [{ value: 'HR_HEAD', label: 'HR Head' }, { value: 'FINANCE', label: 'Finance Head' }, { value: 'IT_ADMIN', label: 'IT Admin' }, { value: 'ADMIN_VIEWER', label: 'Management (read-only)' }] : []), ...(user!.role === 'SUPER_ADMIN' ? [{ value: 'SUPER_ADMIN', label: 'Super Admin (max 5)' }] : [])] },
         { name: 'probationEnd', label: 'Probation end', type: 'date' }, { name: 'skills', label: 'Skills', type: 'text' },
         { name: 'pan', label: 'PAN' }, { name: 'aadhaar', label: 'Aadhaar (12 digits)' }, { name: 'bankName', label: 'Bank' }, { name: 'accountNo', label: 'Account number' }, { name: 'ifsc', label: 'IFSC' }, { name: 'uan', label: 'UAN' },
@@ -46,17 +42,27 @@ export function Employees() {
   );
 }
 function EmployeeDetail({ id, canEdit, onClose, depts, desigs, emps }: { id: string; canEdit: boolean; onClose: () => void; depts: any; desigs: any; emps: any }) {
+  const { user } = useAuth();
   const s = useLoad(() => api.get(`/employees/${id}`), [id]);
   const docs = useLoad(() => api.get<any[]>(`/employees/${id}/documents`), [id]);
+  const adminSummary = useLoad(() => user?.role === 'SUPER_ADMIN' ? api.get<any>(`/employees/${id}/admin-summary`) : Promise.resolve(null), [id, user?.role]);
   const [edit, setEdit] = useState(false);
+  const [remove, setRemove] = useState(false);
   const [up, setUp] = useState(false);
   const { run } = useAction();
   return (
     <Modal title="Employee record" onClose={onClose} wide>
       <Async state={s}>{(e: any) => (
         <>
-          <div className="row between"><h3>{e.name} · {e.empCode}</h3><div className="row gap"><Badge v={e.status} />{canEdit && <><Btn className="sm" onClick={() => run(async () => { const r = await api.post(`/employees/${id}/resend-credentials`); if (!r.emailed) throw new Error('Email could not be delivered'); }, 'Login details re-sent')}>Resend login details</Btn><Btn onClick={() => setEdit(true)}>Edit</Btn></>}</div></div>
+          <div className="row between"><h3>{e.name} · {e.empCode}</h3><div className="row gap"><Badge v={e.status} />{canEdit && <><Btn className="sm" onClick={() => run(async () => { const r = await api.post(`/employees/${id}/resend-credentials`); if (!r.emailed) throw new Error(r.emailError || 'Email could not be delivered'); }, 'Login details re-sent')}>Resend login details</Btn><Btn onClick={() => setEdit(true)}>Edit</Btn>{user?.role === 'SUPER_ADMIN' && user.employee?.id !== id && <Btn kind="danger" onClick={() => setRemove(true)}>Delete employee</Btn>}</>}</div></div>
           <KV rows={[['Department', e.department?.name], ['Designation', e.designation?.name], ['Manager (L1)', e.manager?.name], ['Type', title(e.type)], ['Joined', fmtDate(e.doj)], ['Probation ends', fmtDate(e.probationEnd)], ['Email', e.email], ['Mobile', e.phone], ['Location', e.location], ['PAN', e.pan], ['Aadhaar', e.aadhaar], ['Bank a/c', e.accountNo], ['IFSC', e.ifsc], ['UAN', e.uan], ['Skills', e.skills], ['Tax regime', e.taxRegime]]} />
+          {user?.role === 'SUPER_ADMIN' && <Card className="mt" title="Confidential employee summary"><Async state={adminSummary}>{(d: any) => <KV rows={[
+            [`Leave used (${d.year})`, `${d.leave.used} / ${d.leave.allocated} days`],
+            ['Annual CTC', d.salary ? inr(d.salary.ctc) : 'Not set'],
+            ['Monthly gross', d.salary ? inr(d.salary.monthlyGross) : 'Not set'],
+            [`Paid salary (${d.paid.payslips} payslips)`, inr(d.paid.totalNet)],
+            ['Gross processed', inr(d.paid.totalGross)],
+          ]} />}</Async></Card>}
           <h3 className="mt">Teams & allocations</h3>
           <p>{e.teams.map((t: any) => t.name).join(', ') || 'No team'} · {e.allocations.map((a: any) => `${a.client} (${a.role}, ${a.pct}%)`).join('; ') || 'Not allocated to a client'}</p>
           <h3 className="mt">Documents</h3>
@@ -66,10 +72,11 @@ function EmployeeDetail({ id, canEdit, onClose, depts, desigs, emps }: { id: str
           <ul className="list">{e.lifecycle.map((l: any) => <li key={l.id}><span><b>{title(l.type)}</b> {l.detail}</span><span className="muted">{fmtDate(l.effective)}</span></li>)}</ul>
           {edit && <FormModal wide title="Edit employee" initial={e} fields={[
             { name: 'name', label: 'Name' }, { name: 'email', label: 'Login email', type: 'email' }, { name: 'phone', label: 'Mobile' }, { name: 'departmentId', label: 'Department', type: 'select', options: opts(depts) }, { name: 'designationId', label: 'Designation', type: 'select', options: opts(desigs) },
-            { name: 'managerId', label: 'Reporting manager', type: 'select', options: opts(emps, (x) => `${x.name} (${x.empCode})`) }, { name: 'type', label: 'Type', type: 'select', options: ['PERMANENT', 'CONTRACT', 'INTERN', 'CONSULTANT'].map((x) => ({ value: x, label: title(x) })) },
+            { name: 'type', label: 'Type', type: 'select', options: ['PERMANENT', 'CONTRACT', 'INTERN', 'CONSULTANT'].map((x) => ({ value: x, label: title(x) })) },
             { name: 'location', label: 'Branch', type: 'select', options: BRANCH_OPTIONS }, { name: 'skills', label: 'Skills' }, { name: 'probationEnd', label: 'Probation end', type: 'date' }, { name: 'taxRegime', label: 'Tax regime', type: 'select', options: [{ value: 'NEW', label: 'New' }, { value: 'OLD', label: 'Old' }] },
             { name: 'pan', label: 'PAN (leave masked to keep)' }, { name: 'aadhaar', label: 'Aadhaar (leave masked to keep)' }, { name: 'accountNo', label: 'Bank account (leave masked to keep)' }, { name: 'ifsc', label: 'IFSC' }, { name: 'bankName', label: 'Bank' }, { name: 'uan', label: 'UAN' },
           ]} onSubmit={async (v) => { await api.put(`/employees/${id}`, v); s.reload(); }} onClose={() => setEdit(false)} />}
+          {remove && <Confirm text={`Deactivate ${e.name}'s employee account? Payroll, approvals and audit history will be preserved.`} onYes={async () => { await api.del(`/employees/${id}`); onClose(); }} onClose={() => setRemove(false)} />}
           {up && <UploadModal empId={id} onClose={() => setUp(false)} onDone={() => docs.reload()} />}
         </>
       )}</Async>
@@ -112,7 +119,6 @@ export function Recruitment() {
   const cands = useLoad(() => api.get<any[]>('/recruitment/candidates'), []);
   const depts = useLoad(() => api.get<any[]>('/org/departments'), []);
   const desigs = useLoad(() => api.get<any[]>('/org/designations'), []);
-  const mgrs = useLoad(() => api.get<any[]>('/directory'), []);
   const [addReq, setAddReq] = useState(false);
   const [addC, setAddC] = useState(false);
   const [offer, setOffer] = useState<any>(null);
@@ -143,7 +149,7 @@ export function Recruitment() {
       {addReq && <FormModal title="New requisition" fields={[{ name: 'title', label: 'Position', required: true }, { name: 'departmentId', label: 'Department', type: 'select', options: opts(depts.data) }, { name: 'positions', label: 'Openings', type: 'number' }, { name: 'budget', label: 'Budget' }]} onSubmit={async (v) => { await api.post('/recruitment/requisitions', v); reqs.reload(); }} onClose={() => setAddReq(false)} />}
       {addC && <FormModal title="Add candidate" fields={[{ name: 'requisitionId', label: 'Requisition', type: 'select', options: opts(reqs.data, (r) => r.title) }, { name: 'name', label: 'Name', required: true }, { name: 'email', label: 'Email', type: 'email', required: true }, { name: 'phone', label: 'Phone' }, { name: 'source', label: 'Source' }, { name: 'expectedCtc', label: 'Expected CTC (₹/yr)', type: 'number' }]} onSubmit={async (v) => { await api.post('/recruitment/candidates', v); cands.reload(); reqs.reload(); }} onClose={() => setAddC(false)} />}
       {offer && <FormModal title={`Offer for ${offer.name}`} submitLabel="Approve & release offer" fields={[{ name: 'offerCtc', label: 'Annual CTC (₹)', type: 'number', required: true }]} onSubmit={async (v) => { await api.patch(`/recruitment/candidates/${offer.id}`, { stage: 'OFFER', offerCtc: v.offerCtc }); cands.reload(); }} onClose={() => setOffer(null)} />}
-      {conv && <FormModal title={`Onboard ${conv.name}`} submitLabel="Create employee" fields={[{ name: 'doj', label: 'Date of joining', type: 'date', required: true }, { name: 'departmentId', label: 'Department', type: 'select', options: opts(depts.data) }, { name: 'designationId', label: 'Designation', type: 'select', options: opts(desigs.data) }, { name: 'managerId', label: 'Reporting manager', type: 'select', options: opts(mgrs.data, (e) => e.name) }]} initial={{ doj: todayStr() }} onSubmit={async (v) => { setDone(await api.post(`/recruitment/candidates/${conv.id}/convert`, v)); cands.reload(); }} onClose={() => setConv(null)} />}
+      {conv && <FormModal title={`Onboard ${conv.name}`} submitLabel="Create employee" fields={[{ name: 'doj', label: 'Date of joining', type: 'date', required: true }, { name: 'departmentId', label: 'Department', type: 'select', options: opts(depts.data) }, { name: 'designationId', label: 'Designation', type: 'select', options: opts(desigs.data) }]} initial={{ doj: todayStr() }} onSubmit={async (v) => { setDone(await api.post(`/recruitment/candidates/${conv.id}/convert`, v)); cands.reload(); }} onClose={() => setConv(null)} />}
       {done && <Modal title="Candidate onboarded" onClose={() => setDone(null)}><p>{done.employee.name} is now <b>{done.employee.empCode}</b>. Salary structure was created from the offer — no re-keying.</p><div className="alert warn">Temporary password: <code>{done.tempPassword}</code><EmailNote emailed={done.emailed} /></div></Modal>}
     </>
   );

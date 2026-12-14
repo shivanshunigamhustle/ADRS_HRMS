@@ -122,7 +122,7 @@ function ClientDash() {
 
 // ================= Approvals =================
 function Chain({ steps }: { steps: any[] }) {
-  return <div className="chain">{steps.map((s, i) => <span key={s.id} className="row gap" style={{ gap: 4 }}>{i > 0 && '→'}<span className={`step ${s.status}`} title={s.comment ?? ''}>{s.level}{s.approverRole ? ` (${title(s.approverRole)})` : ''} · {title(s.status)}</span></span>)}</div>;
+  return <div className="chain">{steps.map((s, i) => <span key={s.id} className="row gap" style={{ gap: 4 }}>{i > 0 && '→'}<span className={`step ${s.status}`} title={s.comment ?? ''}>{s.level}{s.approverRole ? ` (${title(s.approverRole)})` : ''} · {title(s.status)}{s.actedBy ? ` · ${s.actedBy.name} (${s.actedBy.number})` : ''}</span></span>)}</div>;
 }
 
 export function Approvals() {
@@ -242,7 +242,7 @@ function MyRequests() {
 }
 function History() {
   const s = useLoad(() => api.get<any[]>('/approvals/history'), []);
-  return <Async state={s} empty="No decisions yet.">{(rows) => <Table rowKey="actedAt" cols={[{ key: 'summary', label: 'Request' }, { key: 'level', label: 'Level' }, { key: 'status', label: 'My action', render: (r: any) => <Badge v={r.status} /> }, { key: 'comment', label: 'Comment' }, { key: 'actedAt', label: 'When', render: (r: any) => fmtDateTime(r.actedAt) }, { key: 'requestStatus', label: 'Final', render: (r: any) => <Badge v={r.requestStatus} /> }]} rows={rows} />}</Async>;
+  return <Async state={s} empty="No decisions yet.">{(rows) => <Table rowKey="actedAt" cols={[{ key: 'summary', label: 'Request' }, { key: 'level', label: 'Level' }, { key: 'actedBy', label: 'Approved/rejected by', render: (r: any) => r.actedBy ? `${r.actedBy.name} (${r.actedBy.number})` : '—' }, { key: 'status', label: 'My action', render: (r: any) => <Badge v={r.status} /> }, { key: 'comment', label: 'Comment' }, { key: 'actedAt', label: 'When', render: (r: any) => fmtDateTime(r.actedAt) }, { key: 'requestStatus', label: 'Final', render: (r: any) => <Badge v={r.requestStatus} /> }]} rows={rows} />}</Async>;
 }
 function Delegation() {
   const s = useLoad(() => api.get<any[]>('/approvals/delegations'), []);
