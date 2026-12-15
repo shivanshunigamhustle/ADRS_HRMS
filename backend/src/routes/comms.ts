@@ -9,6 +9,29 @@ import { monthStatusesBulk } from './attendance.js';
 export const router = Router();
 router.use(auth);
 
+// Brevo Inbound Parsing webhook. This route is intentionally public because
+// Brevo calls it without an app login token; protect it with a secret query
+// parameter/header configured in BREVO_INBOUND_SECRET.
+export const inboundRouter = Router();
+inboundRouter.post('/webhooks/brevo/inbound', h(async (req, res) => {
+  const secret = process.env.BREVO_INBOUND_SECRET?.trim();
+  const supplied = String(req.query.token || req.header('x-brevo-inbound-secret') || '');
+  if (!secret || supplied !== secret) return res.status(401).json({ error: 'Unauthorized webhook' });
+  const items = Array.isArray(req.body?.items) ? req.body.items : [];
+  let created = 0;
+  for (const item of items) {
+    const from = String(item?.From?.Address || item?.from?.address || '').toLowerCase().trim();
+    if (!from) continue;
+    const employee = await prisma.employee.findFirst({ where: { email: from }, select: { name: true, empCode: true } });
+    const text = String(item?.ExtractedMarkdownMessage || item?.RawTextBody || item?.RawHtmlBody || '').replace(/<[^>]*>/g, '').trim().slice(0, 3000);
+    const subject = String(item?.Subject || 'Employee email reply').trim();
+    const body = `${employee ? `${employee.name} (${employee.empCode})` : from} replied: ${text || '[No message text]'}`;
+    await notifyRole(['SUPER_ADMIN'], subject, body, '/notifications');
+    created++;
+  }
+  res.json({ ok: true, created });
+}));
+
 async function addApprovalActors(rows: any[]) {
   const ids = [...new Set(rows.flatMap((r) => (r.steps ?? []).map((s: any) => s.actedById).filter(Boolean)))];
   if (!ids.length) return rows;

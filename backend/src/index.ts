@@ -13,7 +13,7 @@ import { router as attendance } from './routes/attendance.js';
 import { router as work } from './routes/work.js';
 import { router as payroll } from './routes/payroll.js';
 import { router as clients } from './routes/clients.js';
-import { router as comms } from './routes/comms.js';
+import { router as comms, inboundRouter } from './routes/comms.js';
 import { router as admin } from './routes/admin.js';
 import { router as extra } from './routes/extra.js';
 import { router as reports } from './routes/reports.js';
@@ -41,6 +41,7 @@ app.use((req, res, next) => {
 
 app.get('/api/health', (_q, res) => res.json({ status: 'ok' }));
 app.get('/api/v1/health', (_q, res) => res.json({ status: 'ok' }));
+app.use('/api/v1', inboundRouter);
 const api = express.Router();
 api.use('/auth', authRouter);
 for (const r of [employees, leave, attendance, work, payroll, clients, comms, admin, extra, reports, itmod]) api.use(r);

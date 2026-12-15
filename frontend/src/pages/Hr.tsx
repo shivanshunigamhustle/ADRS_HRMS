@@ -4,7 +4,7 @@ import { useAuth } from '../auth';
 import {
   Async, Badge, Btn, Card, Confirm, DateInput, Empty, EmailNote, FormModal, KV, Modal, PageHeader, Stat, Table, Tabs, addDaysStr, fmtDate, fmtDateTime, fmtTime, inr, monthStr, title, todayStr, useAction, useLoad, useToast,
 } from '../ui';
-import { UploadModal } from './Employee';
+import { AttendanceCalendar, LeaveCalendar, UploadModal } from './Employee';
 
 const opts = (rows: any[] | null | undefined, label: (r: any) => string = (r) => r.name) => (rows ?? []).map((r) => ({ value: r.id, label: label(r) }));
 const BRANCH_OPTIONS = [{ value: 'Jabalpur', label: 'Jabalpur' }, { value: 'Bhopal', label: 'Bhopal' }];
@@ -62,7 +62,7 @@ function EmployeeDetail({ id, canEdit, onClose, depts, desigs, emps }: { id: str
             ['Monthly gross', d.salary ? inr(d.salary.monthlyGross) : 'Not set'],
             [`Paid salary (${d.paid.payslips} payslips)`, inr(d.paid.totalNet)],
             ['Gross processed', inr(d.paid.totalGross)],
-          ]} />}</Async></Card>}
+          ]} />}</Async><h4 className="mt">Leave history</h4><Async state={adminSummary} empty="No leave records.">{(d: any) => <Table cols={[{ key: 'type', label: 'Leave type' }, { key: 'fromDate', label: 'From' }, { key: 'toDate', label: 'To' }, { key: 'days', label: 'Days' }, { key: 'status', label: 'Status', render: (r: any) => <Badge v={r.status} /> }, { key: 'reason', label: 'Reason' }]} rows={d.leave.history} rowKey="id" />}</Async></Card>}
           <h3 className="mt">Teams & allocations</h3>
           <p>{e.teams.map((t: any) => t.name).join(', ') || 'No team'} · {e.allocations.map((a: any) => `${a.client} (${a.role}, ${a.pct}%)`).join('; ') || 'Not allocated to a client'}</p>
           <h3 className="mt">Documents</h3>
@@ -71,7 +71,7 @@ function EmployeeDetail({ id, canEdit, onClose, depts, desigs, emps }: { id: str
           <h3 className="mt">Lifecycle</h3>
           <ul className="list">{e.lifecycle.map((l: any) => <li key={l.id}><span><b>{title(l.type)}</b> {l.detail}</span><span className="muted">{fmtDate(l.effective)}</span></li>)}</ul>
           {edit && <FormModal wide title="Edit employee" initial={e} fields={[
-            { name: 'name', label: 'Name' }, { name: 'email', label: 'Login email', type: 'email' }, { name: 'phone', label: 'Mobile' }, { name: 'departmentId', label: 'Department', type: 'select', options: opts(depts) }, { name: 'designationId', label: 'Designation', type: 'select', options: opts(desigs) },
+            ...(user?.role === 'SUPER_ADMIN' ? [{ name: 'empCode', label: 'Employee ID / Code (Super Admin only)', required: true }] : []), { name: 'name', label: 'Name' }, { name: 'email', label: 'Login email', type: 'email' }, { name: 'phone', label: 'Mobile' }, { name: 'departmentId', label: 'Department', type: 'select', options: opts(depts) }, { name: 'designationId', label: 'Designation', type: 'select', options: opts(desigs) },
             { name: 'type', label: 'Type', type: 'select', options: ['PERMANENT', 'CONTRACT', 'INTERN', 'CONSULTANT'].map((x) => ({ value: x, label: title(x) })) },
             { name: 'location', label: 'Branch', type: 'select', options: BRANCH_OPTIONS }, { name: 'skills', label: 'Skills' }, { name: 'probationEnd', label: 'Probation end', type: 'date' }, { name: 'taxRegime', label: 'Tax regime', type: 'select', options: [{ value: 'NEW', label: 'New' }, { value: 'OLD', label: 'Old' }] },
             { name: 'pan', label: 'PAN (leave masked to keep)' }, { name: 'aadhaar', label: 'Aadhaar (leave masked to keep)' }, { name: 'accountNo', label: 'Bank account (leave masked to keep)' }, { name: 'ifsc', label: 'IFSC' }, { name: 'bankName', label: 'Bank' }, { name: 'uan', label: 'UAN' },
@@ -167,6 +167,9 @@ export function AttendanceAdmin() {
   const emps = useLoad(() => api.get<any[]>('/directory'), []);
   const [manual, setManual] = useState(false);
   const [unlock, setUnlock] = useState(false);
+  const [calendarEmp, setCalendarEmp] = useState('');
+  const [calendarMonth, setCalendarMonth] = useState(monthStr());
+  const calendar = useLoad(() => calendarEmp ? api.get(`/attendance/month?month=${calendarMonth}&empId=${calendarEmp}`) : Promise.resolve(null), [calendarEmp, calendarMonth]);
   const { run } = useAction();
   const head = ['SUPER_ADMIN', 'HR_HEAD'].includes(user!.role);
   const lock = (force = false): Promise<unknown> => run(async (): Promise<void> => {
@@ -197,6 +200,9 @@ export function AttendanceAdmin() {
           <Card title="Locked months"><Async state={locks} empty="None locked.">{(rows) => <ul className="list">{rows.map((l) => <li key={l.month}><b>{l.month}</b><span className="muted">{l.lockedBy} · {fmtDateTime(l.lockedAt)}</span></li>)}</ul>}</Async></Card>
         </div>
       )}
+      <Card title="Employee attendance calendar" className="mt" actions={<div className="row gap"><select className="input inline" value={calendarEmp} onChange={(e) => setCalendarEmp(e.target.value)}><option value="">Select employee</option>{(emps.data ?? []).map((e: any) => <option key={e.id} value={e.id}>{e.name} ({e.empCode})</option>)}</select><input className="input inline" type="month" value={calendarMonth} onChange={(e) => setCalendarMonth(e.target.value)} /></div>}>
+        {!calendarEmp ? <p className="muted">Select an employee to view Present, Leave and Office holiday colours.</p> : <Async state={calendar}>{(d: any) => <AttendanceCalendar data={d} />}</Async>}
+      </Card>
       {manual && <FormModal title="Manual attendance correction" fields={[{ name: 'empId', label: 'Employee', type: 'select', required: true, options: opts(emps.data, (e) => `${e.name} (${e.empCode})`) }, { name: 'fromDate', label: 'From', type: 'date', required: true }, { name: 'toDate', label: 'To', type: 'date', required: true }, { name: 'reason', label: 'Reason (audited)', type: 'textarea', required: true }]} initial={{ fromDate: date, toDate: date }} onSubmit={async (v) => { await api.post('/attendance/manual', { empIds: [v.empId], fromDate: v.fromDate, toDate: v.toDate, reason: v.reason }); s.reload(); }} onClose={() => setManual(false)} />}
       {unlock && <FormModal title={`Unlock ${month}`} fields={[{ name: 'reason', label: 'Reason', type: 'textarea', required: true }]} onSubmit={async (v) => { await api.post('/attendance/unlock', { month, reason: v.reason }); chk.reload(); locks.reload(); }} onClose={() => setUnlock(false)} />}
     </>
@@ -217,8 +223,9 @@ export function LeaveAdmin() {
   return (
     <>
       <PageHeader title="Leave & holiday administration" actions={<Btn onClick={() => setAdj(true)}>Adjust balance</Btn>} />
-      <Tabs tabs={[{ key: 'requests', label: 'All requests' }, { key: 'types', label: 'Leave types' }, { key: 'holidays', label: 'Holidays' }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ key: 'requests', label: 'All requests' }, { key: 'calendar', label: 'Leave calendar' }, { key: 'types', label: 'Leave types' }, { key: 'holidays', label: 'Holidays' }]} value={tab} onChange={setTab} />
       {tab === 'requests' && <Card pad={false}><Async state={all} empty="No leave requests.">{(rows) => <Table search cols={[{ key: 'e', label: 'Employee', render: (r: any) => r.employee.name }, { key: 'type', label: 'Type' }, { key: 'fromDate', label: 'From', render: (r: any) => fmtDate(r.fromDate) }, { key: 'toDate', label: 'To', render: (r: any) => fmtDate(r.toDate) }, { key: 'days', label: 'Days' }, { key: 'status', label: 'Status', render: (r: any) => <Badge v={r.status} /> }]} rows={rows} />}</Async></Card>}
+      {tab === 'calendar' && <LeaveCalendar />}
       {tab === 'types' && <Card pad={false} actions={undefined}><div style={{ padding: 12 }}><Btn onClick={() => setAddT(true)}>Add leave type</Btn></div><Async state={types}>{(rows) => <Table cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Name' }, { key: 'annualQuota', label: 'Annual quota' }, { key: 'paid', label: 'Paid', render: (r: any) => r.paid ? 'Yes' : 'No (LOP)' }, { key: 'carryForward', label: 'Carry-forward limit' }]} rows={rows} />}</Async></Card>}
       {tab === 'holidays' && <Card pad={false}><div style={{ padding: 12 }}><Btn onClick={() => setAddH(true)}>Add holiday</Btn></div><Async state={hol}>{(rows) => <Table cols={[{ key: 'date', label: 'Date', render: (r: any) => fmtDate(r.date) }, { key: 'name', label: 'Holiday' }, { key: 'location', label: 'Location' }, { key: 'x', label: '', render: (r: any) => <Btn className="sm" onClick={() => run(async () => { await api.del(`/leave/holidays/${r.id}`); hol.reload(); })}>Remove</Btn> }]} rows={rows} />}</Async></Card>}
       {adj && <FormModal title="Adjust leave balance" fields={[{ name: 'empId', label: 'Employee', type: 'select', required: true, options: opts(emps.data, (e) => `${e.name} (${e.empCode})`) }, { name: 'typeId', label: 'Leave type', type: 'select', required: true, options: opts(types.data) }, { name: 'delta', label: 'Days to add (negative to deduct)', type: 'number', step: '0.5', required: true }, { name: 'note', label: 'Reason (ledgered)', required: true }]} onSubmit={async (v) => { await api.post('/leave/adjust', v); }} onClose={() => setAdj(false)} />}
@@ -232,14 +239,22 @@ export function LeaveAdmin() {
 export function Payroll() {
   const { user } = useAuth();
   const [tab, setTab] = useState('runs');
-  const tabs = [{ key: 'runs', label: 'Payroll runs' }, { key: 'structures', label: 'Salary structures' }, ...(user!.role !== 'FINANCE' ? [{ key: 'inputs', label: 'Variable inputs' }, { key: 'loans', label: 'Loans & advances' }] : [])];
+  const tabs = [{ key: 'runs', label: 'Payroll runs' }, { key: 'structures', label: 'Salary structures' }, ...(user!.role === 'SUPER_ADMIN' ? [{ key: 'calculator', label: 'Salary calculator' }] : []), ...(user!.role !== 'FINANCE' ? [{ key: 'inputs', label: 'Variable inputs' }, { key: 'loans', label: 'Loans & advances' }] : [])];
   return (
     <>
       <PageHeader title="Payroll" sub="Lock attendance → inputs → preview → HR Head approval → Finance bank-file approval → release (maker–checker enforced)" />
       <Tabs tabs={tabs} value={tab} onChange={setTab} />
-      {tab === 'runs' && <Runs />}{tab === 'structures' && <Structures />}{tab === 'inputs' && <Inputs />}{tab === 'loans' && <Loans />}
+      {tab === 'runs' && <Runs />}{tab === 'structures' && <Structures />}{tab === 'calculator' && <SalaryCalculator />}{tab === 'inputs' && <Inputs />}{tab === 'loans' && <Loans />}
     </>
   );
+}
+function SalaryCalculator() {
+  const [month, setMonth] = useState(monthStr(new Date(Date.now() - 20 * 86400_000)));
+  const s = useLoad(() => api.get<any>(`/payroll/salary-calculation?month=${month}`), [month]);
+  return <Card title="Salary calculation by duty days" actions={<input className="input inline" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />}>
+    <p className="muted">Payable salary = monthly gross ÷ duty days × payable days. Paid leave is payable; LWP and not-marked days are deducted automatically.</p>
+    <Async state={s} empty="No salary structures found.">{(d: any) => <Table search cols={[{ key: 'emp', label: 'Employee', render: (r: any) => <span><b>{r.name}</b><br /><small className="muted">{r.empCode}</small></span> }, { key: 'monthlyGross', label: 'Monthly salary', align: 'right', render: (r: any) => inr(r.monthlyGross) }, { key: 'dutyDays', label: 'Duty days' }, { key: 'presentDays', label: 'Present' }, { key: 'paidLeaveDays', label: 'Paid leave' }, { key: 'lwpDays', label: 'LWP' }, { key: 'notMarkedDays', label: 'Not marked' }, { key: 'payableDays', label: 'Payable days' }, { key: 'payableSalary', label: 'Payable salary', align: 'right', render: (r: any) => <b>{inr(r.payableSalary)}</b> }]} rows={d.rows} />}</Async>
+  </Card>;
 }
 function Runs() {
   const { user } = useAuth();

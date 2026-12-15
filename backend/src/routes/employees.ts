@@ -367,16 +367,17 @@ router.get(
     const employee = await prisma.employee.findUnique({ where: { id: req.params.id }, select: { id: true, name: true, empCode: true } });
     if (!employee) throw notFound('Employee not found');
     const year = new Date().getFullYear();
-    const [balances, leaveTypes, salary, payslips] = await Promise.all([
+    const [balances, leaveTypes, salary, payslips, leaveHistory] = await Promise.all([
       prisma.leaveBalance.findMany({ where: { empId: employee.id, year } }),
       prisma.leaveType.findMany({ select: { id: true, name: true, code: true } }),
       prisma.salaryStructure.findFirst({ where: { empId: employee.id }, orderBy: { effectiveFrom: 'desc' } }),
       prisma.payslip.findMany({ where: { empId: employee.id, run: { status: 'RELEASED' } }, select: { period: true, net: true, gross: true }, orderBy: { period: 'desc' } }),
+      prisma.leaveRequest.findMany({ where: { empId: employee.id, fromDate: { gte: `${year}-01-01`, lte: `${year}-12-31` } }, orderBy: { fromDate: 'desc' }, take: 100 }),
     ]);
     res.json({
       employee,
       year,
-      leave: { used: balances.reduce((sum, b) => sum + b.used, 0), allocated: balances.reduce((sum, b) => sum + b.allocated, 0), byType: balances.map((b) => ({ type: leaveTypes.find((t) => t.id === b.typeId)?.name ?? b.typeId, code: leaveTypes.find((t) => t.id === b.typeId)?.code ?? b.typeId, used: b.used, allocated: b.allocated })) },
+      leave: { used: balances.reduce((sum, b) => sum + b.used, 0), allocated: balances.reduce((sum, b) => sum + b.allocated, 0), byType: balances.map((b) => ({ type: leaveTypes.find((t) => t.id === b.typeId)?.name ?? b.typeId, code: leaveTypes.find((t) => t.id === b.typeId)?.code ?? b.typeId, used: b.used, allocated: b.allocated })), history: leaveHistory.map((l) => ({ id: l.id, type: leaveTypes.find((t) => t.id === l.typeId)?.name ?? l.typeId, fromDate: l.fromDate, toDate: l.toDate, days: l.days, status: l.status, reason: l.reason })) },
       salary: salary ? { ctc: salary.ctc, effectiveFrom: salary.effectiveFrom, monthlyGross: salary.ctc / 12 } : null,
       paid: { totalNet: payslips.reduce((sum, p) => sum + p.net, 0), totalGross: payslips.reduce((sum, p) => sum + p.gross, 0), payslips: payslips.length, periods: payslips.map((p) => p.period) },
     });
@@ -432,6 +433,11 @@ router.put(
     const { role, email, ...b } = parsed.data;
     const old = await prisma.employee.findUnique({ where: { id: req.params.id } });
     if (!old) throw notFound();
+    if (parsed.data.empCode && parsed.data.empCode !== old.empCode && me(req).role !== 'SUPER_ADMIN') throw forbidden('Only a Super Admin can change Employee ID/Code');
+    if (parsed.data.empCode && parsed.data.empCode !== old.empCode) {
+      const duplicate = await prisma.employee.findUnique({ where: { empCode: parsed.data.empCode } });
+      if (duplicate && duplicate.id !== old.id) throw bad('Employee ID/Code already exists');
+    }
     const nextEmail = email?.toLowerCase();
     if (nextEmail && nextEmail !== old.email.toLowerCase()) {
       const existing = await prisma.user.findUnique({ where: { email: nextEmail } });

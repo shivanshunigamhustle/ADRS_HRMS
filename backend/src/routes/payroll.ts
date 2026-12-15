@@ -143,6 +143,33 @@ router.get(
 
 // ---------------- runs ----------------
 router.get(
+  '/payroll/salary-calculation',
+  requireRoles(...SALARY_VIEW),
+  h(async (req, res) => {
+    const month = z.string().regex(/^\d{4}-\d{2}$/).parse(String(req.query.month || today().slice(0, 7)));
+    const { from, to } = monthRange(month);
+    const [emps, structs, cfg] = await Promise.all([
+      prisma.employee.findMany({ where: { status: { not: 'EXITED' }, doj: { lte: to }, OR: [{ exitDate: null }, { exitDate: { gte: from } }] }, orderBy: { empCode: 'asc' } }),
+      prisma.salaryStructure.findMany({ where: { effectiveFrom: { lte: to } }, orderBy: { effectiveFrom: 'desc' } }),
+      settings(),
+    ]);
+    const statusMap = await monthStatusesBulk(emps.map((e) => e.id), month);
+    const rows = emps.map((e) => {
+      const days = statusMap.get(e.id) ?? [];
+      const duty = days.filter((d) => !['NOT_JOINED', 'EXITED', 'HOLIDAY', 'WEEKLY_OFF'].includes(d.status));
+      const paidLeave = duty.filter((d) => d.status === 'ON_LEAVE').length;
+      const lwp = duty.filter((d) => d.status === 'LWP').length;
+      const notMarked = duty.filter((d) => d.status === 'NOT_MARKED').length;
+      const payable = duty.filter((d) => ['PRESENT', 'ON_LEAVE'].includes(d.status)).length;
+      const st = structs.find((s) => s.empId === e.id);
+      const monthlyGross = st ? breakup(st as any, cfg as any).gross : 0;
+      const dailyRate = duty.length ? round(monthlyGross / duty.length) : 0;
+      return { empId: e.id, empCode: e.empCode, name: e.name, department: e.departmentId, monthlyGross, dutyDays: duty.length, presentDays: duty.filter((d) => d.status === 'PRESENT').length, paidLeaveDays: paidLeave, lwpDays: lwp, notMarkedDays: notMarked, payableDays: payable, dailyRate, payableSalary: duty.length ? round(monthlyGross * payable / duty.length) : 0 };
+    });
+    res.json({ month, rows });
+  }),
+);
+router.get(
   '/payroll/runs',
   requireRoles(...SALARY_VIEW),
   h(async (_q, res) => {

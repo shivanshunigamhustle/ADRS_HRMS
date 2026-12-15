@@ -96,12 +96,36 @@ function LogForm({ date, onClose, onDone, initial, id }: { date: string; onClose
 }
 
 // ================= Attendance =================
+export function AttendanceLegend() {
+  return <div className="attendance-legend" aria-label="Attendance colour legend">
+    <span><i className="legend-dot present" />Present</span>
+    <span><i className="legend-dot leave" />Leave</span>
+    <span><i className="legend-dot holiday" />Office holiday / weekly off</span>
+    <span><i className="legend-dot not-marked" />Not marked</span>
+  </div>;
+}
+
+export function AttendanceCalendar({ data, onNotMarked }: { data: any; onNotMarked?: (date: string) => void }) {
+  const first = new Date(`${data.month}-01T00:00:00`).getDay();
+  return <>
+    <AttendanceLegend />
+    <div className="cal">
+      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((x) => <div key={x} className="dh">{x}</div>)}
+      {Array.from({ length: first }).map((_, i) => <div key={'e' + i} />)}
+      {data.days.map((x: any) => (
+        <div key={x.date} className={`day ${x.status}`} onClick={() => x.status === 'NOT_MARKED' && onNotMarked?.(x.date)} title={x.note ?? ''}>
+          <b>{Number(x.date.slice(8))}</b><small>{x.status === 'PRESENT' ? `${fmtTime(x.firstIn)}${x.source === 'REGULARISED' ? ' (reg.)' : ''}` : title(x.status)}</small>
+        </div>
+      ))}
+    </div>
+  </>;
+}
+
 export function Attendance() {
   const [month, setMonth] = useState(monthStr());
   const s = useLoad(() => api.get(`/attendance/month?month=${month}`), [month]);
   const [reg, setReg] = useState<string | null>(null);
   const [wfh, setWfh] = useState(false);
-  const first = new Date(`${month}-01T00:00:00`).getDay();
   return (
     <>
       <PageHeader title="My attendance" sub="Present is marked by check-in. Not-marked days become loss-of-pay unless regularised." actions={<><input className="input inline" type="month" value={month} onChange={(e) => setMonth(e.target.value)} /><Btn onClick={() => setWfh(true)}>WFH / On-duty request</Btn></>} />
@@ -112,15 +136,7 @@ export function Attendance() {
             <Stat label="Not marked" value={d.summary.NOT_MARKED ?? 0} tone={d.summary.NOT_MARKED ? 'bad' : undefined} hint={d.summary.NOT_MARKED ? 'Click a red day to regularise' : ''} /><Stat label="Month" value={d.locked ? 'Locked' : 'Open'} />
           </div>
           <Card>
-            <div className="cal">
-              {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((x) => <div key={x} className="dh">{x}</div>)}
-              {Array.from({ length: first }).map((_, i) => <div key={'e' + i} />)}
-              {d.days.map((x: any) => (
-                <div key={x.date} className={`day ${x.status}`} onClick={() => x.status === 'NOT_MARKED' && !d.locked && setReg(x.date)} title={x.note ?? ''}>
-                  <b>{Number(x.date.slice(8))}</b><small>{x.status === 'PRESENT' ? `${fmtTime(x.firstIn)}${x.source === 'REGULARISED' ? ' (reg.)' : ''}` : title(x.status)}</small>
-                </div>
-              ))}
-            </div>
+            <AttendanceCalendar data={d} onNotMarked={(date) => !d.locked && setReg(date)} />
           </Card>
         </>
       )}</Async>
@@ -132,6 +148,32 @@ export function Attendance() {
 }
 
 // ================= Leave =================
+export function LeaveCalendar() {
+  const [month, setMonth] = useState(monthStr());
+  const leaves = useLoad(() => api.get<any[]>(`/leave/calendar?month=${month}`), [month]);
+  const holidays = useLoad(() => api.get<any[]>('/leave/holidays'), []);
+  const first = new Date(`${month}-01T00:00:00`).getDay();
+  const days = Array.from({ length: new Date(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0).getDate() }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`);
+  const holidayDates = new Map((holidays.data ?? []).filter((h: any) => h.date.startsWith(month)).map((h: any) => [h.date, h.name]));
+  const rows = leaves.data ?? [];
+  return <Card title="Leave calendar" actions={<input className="input inline" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />}>
+    <div className="attendance-legend"><span><i className="legend-dot leave" />Leave</span><span><i className="legend-dot holiday" />Office holiday / weekly off</span></div>
+    <Async state={leaves}>{() => <div className="leave-cal">
+      {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((x) => <div key={x} className="dh">{x}</div>)}
+      {Array.from({ length: first }).map((_, i) => <div key={`blank-${i}`} />)}
+      {days.map((date) => {
+        const dayLeaves = rows.filter((r: any) => r.fromDate <= date && r.toDate >= date);
+        const weekend = [0, 6].includes(new Date(`${date}T00:00:00`).getDay());
+        const holiday = holidayDates.get(date);
+        return <div key={date} className={`leave-day ${dayLeaves.length ? 'has-leave' : ''} ${holiday || weekend ? 'holiday-day' : ''}`} title={holiday ?? ''}>
+          <b>{Number(date.slice(8))}</b>{holiday && <small>{holiday}</small>}{weekend && !holiday && <small>Weekly off</small>}
+          {dayLeaves.map((r: any) => <small className="leave-name" key={r.id}>{r.name}{r.status === 'PENDING' ? ' · Pending' : ''}</small>)}
+        </div>;
+      })}
+    </div>}</Async>
+  </Card>;
+}
+
 export function Leave() {
   const bal = useLoad(() => api.get<any[]>('/leave/balance'), []);
   const list = useLoad(() => api.get<any[]>('/leave'), []);
@@ -144,9 +186,10 @@ export function Leave() {
     <>
       <PageHeader title="Leave" actions={<Btn kind="primary" onClick={() => setApply(true)}>Apply for leave</Btn>} />
       <Async state={bal}>{(rows) => <div className="grid g4 mb">{rows.filter((r) => r.allocated > 0 || r.used > 0).map((b) => <Stat key={b.code} label={b.name} value={b.balance} hint={`${b.used} used of ${b.allocated}`} />)}</div>}</Async>
-      <Tabs tabs={[{ key: 'mine', label: 'My leave' }, { key: 'holidays', label: 'Holiday calendar' }, { key: 'ledger', label: 'Ledger' }]} value={tab} onChange={setTab} />
+      <Tabs tabs={[{ key: 'mine', label: 'My leave' }, { key: 'calendar', label: 'Leave calendar' }, { key: 'holidays', label: 'Holiday calendar' }, { key: 'ledger', label: 'Ledger' }]} value={tab} onChange={setTab} />
       {tab === 'mine' && <Card pad={false}><Async state={list} empty="No leave applied yet.">{(rows) => <Table cols={[{ key: 'type', label: 'Type' }, { key: 'fromDate', label: 'From', render: (r: any) => fmtDate(r.fromDate) }, { key: 'toDate', label: 'To', render: (r: any) => fmtDate(r.toDate) }, { key: 'days', label: 'Days' }, { key: 'reason', label: 'Reason' }, { key: 'status', label: 'Status', render: (r: any) => <Badge v={r.status} /> },
         { key: 'x', label: '', render: (r: any) => ['PENDING', 'APPROVED'].includes(r.status) && r.fromDate >= todayStr() ? <Btn className="sm" onClick={() => run(async () => { await api.post(`/leave/${r.id}/cancel`); list.reload(); bal.reload(); }, 'Leave cancelled')}>Cancel</Btn> : null }]} rows={rows} />}</Async></Card>}
+      {tab === 'calendar' && <LeaveCalendar />}
       {tab === 'holidays' && <Card><Async state={hol}>{(rows) => <Table cols={[{ key: 'date', label: 'Date', render: (r: any) => fmtDate(r.date) }, { key: 'name', label: 'Holiday' }, { key: 'location', label: 'Location' }]} rows={rows} />}</Async></Card>}
       {tab === 'ledger' && <Ledger />}
       {apply && <FormModal title="Apply for leave" submitLabel="Submit" fields={[
@@ -293,7 +336,7 @@ export function Payslips() {
     <>
       <PageHeader title="Payslips & tax" />
       <div className="grid g-main">
-        <Card title="Payslips" pad={false}><Async state={s} empty="No payslips released yet.">{(rows) => <Table cols={[{ key: 'period', label: 'Month' }, { key: 'gross', label: 'Gross', align: 'right', render: (r: any) => inr(r.gross) }, { key: 'totalDed', label: 'Deductions', align: 'right', render: (r: any) => inr(r.totalDed) }, { key: 'net', label: 'Net pay', align: 'right', render: (r: any) => <b>{inr(r.net)}</b> },
+        <Card title="Payslips" className="payslips-card" pad={false}><Async state={s} empty="No payslips released yet.">{(rows) => <Table cols={[{ key: 'period', label: 'Month' }, { key: 'gross', label: 'Gross', align: 'right', render: (r: any) => inr(r.gross) }, { key: 'totalDed', label: 'Deductions', align: 'right', render: (r: any) => inr(r.totalDed) }, { key: 'net', label: 'Net pay', align: 'right', render: (r: any) => <b>{inr(r.net)}</b> },
           { key: 'x', label: '', render: (r: any) => <div className="row gap"><Btn className="sm" onClick={() => setView(r.period)}>View</Btn><Btn className="sm" kind="primary" onClick={() => run(() => api.download(`/me/payslips/${r.period}/pdf`, `payslip-${r.period}.pdf`))}>Download PDF</Btn></div> }]} rows={rows} />}</Async></Card>
         <div className="grid">
           <Card title={`Tax summary FY ${tax.data?.fy ?? ''}`}><Async state={tax}>{(t: any) => <><KV rows={[['Gross paid', inr(t.grossPaid)], ['TDS deducted', inr(t.tdsDeducted)], ['Months', t.months]]} /><p className="muted mt" style={{ fontSize: 12 }}>{t.note}</p></>}</Async></Card>
