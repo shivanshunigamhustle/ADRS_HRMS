@@ -148,7 +148,7 @@ export function Attendance() {
 }
 
 // ================= Leave =================
-export function LeaveCalendar() {
+export function LeaveCalendar({ onDateClick }: { onDateClick?: (date: string) => void } = {}) {
   const [month, setMonth] = useState(monthStr());
   const leaves = useLoad(() => api.get<any[]>(`/leave/calendar?month=${month}`), [month]);
   const holidays = useLoad(() => api.get<any[]>('/leave/holidays'), []);
@@ -165,7 +165,8 @@ export function LeaveCalendar() {
         const dayLeaves = rows.filter((r: any) => r.fromDate <= date && r.toDate >= date);
         const weekend = [0, 6].includes(new Date(`${date}T00:00:00`).getDay());
         const holiday = holidayDates.get(date);
-        return <div key={date} className={`leave-day ${dayLeaves.length ? 'has-leave' : ''} ${holiday || weekend ? 'holiday-day' : ''}`} title={holiday ?? ''}>
+        const clickable = !!onDateClick && date >= todayStr() && !holiday && !weekend && !dayLeaves.length;
+        return <div key={date} className={`leave-day ${dayLeaves.length ? 'has-leave' : ''} ${holiday || weekend ? 'holiday-day' : ''} ${clickable ? 'leave-clickable' : ''}`} onClick={() => clickable && onDateClick(date)} title={clickable ? 'Click to apply for leave' : (holiday ?? '')}>
           <b>{Number(date.slice(8))}</b>{holiday && <small>{holiday}</small>}{weekend && !holiday && <small>Weekly off</small>}
           {dayLeaves.map((r: any) => <small className="leave-name" key={r.id}>{r.name}{r.status === 'PENDING' ? ' · Pending' : ''}</small>)}
         </div>;
@@ -178,26 +179,27 @@ export function Leave() {
   const bal = useLoad(() => api.get<any[]>('/leave/balance'), []);
   const list = useLoad(() => api.get<any[]>('/leave'), []);
   const hol = useLoad(() => api.get<any[]>('/leave/holidays'), []);
-  const [apply, setApply] = useState(false);
+  const [applyDate, setApplyDate] = useState<string | null>(null);
   const [tab, setTab] = useState('mine');
   const { run } = useAction();
   const types = bal.data ?? [];
   return (
     <>
-      <PageHeader title="Leave" actions={<Btn kind="primary" onClick={() => setApply(true)}>Apply for leave</Btn>} />
+      <PageHeader title="Leave" sub="Click a future working day in Leave calendar to apply for leave." />
       <Async state={bal}>{(rows) => <div className="grid g4 mb">{rows.filter((r) => r.allocated > 0 || r.used > 0).map((b) => <Stat key={b.code} label={b.name} value={b.balance} hint={`${b.used} used of ${b.allocated}`} />)}</div>}</Async>
       <Tabs tabs={[{ key: 'mine', label: 'My leave' }, { key: 'calendar', label: 'Leave calendar' }, { key: 'holidays', label: 'Holiday calendar' }, { key: 'ledger', label: 'Ledger' }]} value={tab} onChange={setTab} />
       {tab === 'mine' && <Card pad={false}><Async state={list} empty="No leave applied yet.">{(rows) => <Table cols={[{ key: 'type', label: 'Type' }, { key: 'fromDate', label: 'From', render: (r: any) => fmtDate(r.fromDate) }, { key: 'toDate', label: 'To', render: (r: any) => fmtDate(r.toDate) }, { key: 'days', label: 'Days' }, { key: 'reason', label: 'Reason' }, { key: 'status', label: 'Status', render: (r: any) => <Badge v={r.status} /> },
         { key: 'x', label: '', render: (r: any) => ['PENDING', 'APPROVED'].includes(r.status) && r.fromDate >= todayStr() ? <Btn className="sm" onClick={() => run(async () => { await api.post(`/leave/${r.id}/cancel`); list.reload(); bal.reload(); }, 'Leave cancelled')}>Cancel</Btn> : null }]} rows={rows} />}</Async></Card>}
-      {tab === 'calendar' && <LeaveCalendar />}
+      {tab === 'calendar' && <LeaveCalendar onDateClick={setApplyDate} />}
       {tab === 'holidays' && <Card><Async state={hol}>{(rows) => <Table cols={[{ key: 'date', label: 'Date', render: (r: any) => fmtDate(r.date) }, { key: 'name', label: 'Holiday' }, { key: 'location', label: 'Location' }]} rows={rows} />}</Async></Card>}
       {tab === 'ledger' && <Ledger />}
-      {apply && <FormModal title="Apply for leave" submitLabel="Submit" fields={[
+      {applyDate && <FormModal title={`Apply for leave · ${fmtDate(applyDate)}`} submitLabel="Send to Super Admin" fields={[
         { name: 'typeId', label: 'Leave type', type: 'select', required: true, options: types.map((t) => ({ value: t.typeId, label: `${t.name} (${t.balance} left)` })) },
         { name: 'fromDate', label: 'From', type: 'date', required: true }, { name: 'toDate', label: 'To', type: 'date', required: true },
         { name: 'halfDay', label: 'Half day (single date)', type: 'checkbox' }, { name: 'convertToLwp', label: 'If balance is insufficient, convert to Leave Without Pay', type: 'checkbox' },
         { name: 'reason', label: 'Reason', type: 'textarea', required: true }]}
-        onSubmit={async (v) => { const r = await api.post('/leave', v); if (r.convertedToLwp) alert('Your balance was insufficient, so this was filed as Leave Without Pay (LOP in payroll).'); list.reload(); bal.reload(); }} onClose={() => setApply(false)} />}
+        initial={{ fromDate: applyDate, toDate: applyDate }}
+        onSubmit={async (v) => { const r = await api.post('/leave', v); if (r.convertedToLwp) alert('Your balance was insufficient, so this was filed as Leave Without Pay (LOP in payroll).'); list.reload(); bal.reload(); setApplyDate(null); }} onClose={() => setApplyDate(null)} />}
     </>
   );
 }

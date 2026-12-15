@@ -163,6 +163,7 @@ router.post(
       summary: `${emp.name}: ${usedType.name} ${b.fromDate}${b.toDate !== b.fromDate ? ' to ' + b.toDate : ''} (${days}d)`,
       payload: { leaveId: lr.id },
       refId: lr.id,
+      directApproverRole: 'SUPER_ADMIN',
     });
     await prisma.leaveRequest.update({ where: { id: lr.id }, data: { requestId: request.id } });
     res.json({ ...lr, requestId: request.id, convertedToLwp: usedType.code === 'LWP' && type.code !== 'LWP' });

@@ -154,6 +154,8 @@ textarea.input { resize: vertical; }
 .leave-day.has-leave .leave-name { color: var(--bad); font-weight: 600; }
 .leave-day.holiday-day { background: var(--neutral-bg); border-color: transparent; color: var(--muted); }
 .leave-day.has-leave.holiday-day { background: var(--bad-bg); color: var(--text); }
+.leave-day.leave-clickable { cursor: pointer; }
+.leave-day.leave-clickable:hover { border-color: var(--brand); background: var(--brand-soft); }
 .board { display: grid; grid-template-columns: repeat(5, minmax(190px, 1fr)); gap: 12px; overflow-x: auto; }
 .col { background: var(--surface-2); border-radius: var(--radius); padding: 10px; min-height: 120px; }
 .col h4 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: var(--muted); letter-spacing: .05em; }
