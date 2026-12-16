@@ -102,7 +102,8 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
     return () => document.removeEventListener('mousedown', closeProfile);
   }, []);
   const visible = ROUTES.filter((r) => r.show(user));
-  const groups = [...new Set(visible.filter((r) => r.path !== '/' && !['My Work', 'Me', 'Approvals'].includes(r.group)).map((r) => r.group))];
+  const hiddenFromMenus = new Set(['/projects', '/profile', '/notifications', '/admin-notifications', '/health']);
+  const groups = [...new Set(visible.filter((r) => r.path !== '/' && r.group !== 'Approvals' && !hiddenFromMenus.has(r.path)).map((r) => r.group))];
   const meRoute = visible.find((r) => r.path === '/profile');
   // Sidebar groups use an exclusive accordion: opening one closes every other group.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('navOpen') || '{}'); } catch { return {}; } });
@@ -152,7 +153,7 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
           {groups.map((g) => (
             <div key={g}>
               <button type="button" className={`nav-group ${activeGroup === g ? 'active' : ''}`} aria-expanded={isOpen(g)} onClick={() => toggleGroup(g)}>{g === 'My Work' ? 'Projects & sprints' : g}<ChevronDown size={14} className={isOpen(g) ? '' : 'rot'} /></button>
-              {isOpen(g) && <div className="nav-menu">{visible.filter((r) => r.group === g && r.path !== '/notifications' && r.path !== '/admin-notifications' && r.path !== '/health').map((r) => (
+              {isOpen(g) && <div className="nav-menu">{visible.filter((r) => r.group === g && !hiddenFromMenus.has(r.path)).map((r) => (
                 <NavLink key={r.path} to={r.path} end={r.path === '/'} onClick={closeGroups} className={({ isActive }) => (isActive ? 'active' : '')}><span className="ico">{(() => { const I = ICON[r.path] ?? Circle; return <I size={17} strokeWidth={1.9} />; })()}</span>{r.label}</NavLink>
               ))}</div>}
             </div>
