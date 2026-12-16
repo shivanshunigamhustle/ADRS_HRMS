@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { prisma, h, bad, forbidden, notFound, R, audit, today, notifyRole, notifyUser, PANEL, monthRange, addDays } from '../core.js';
 import { auth, requireRoles, me, meEmp, hasReports, subordinates } from '../auth.js';
 import { actOnRequest, inbox, describeChain, cancelRequest } from '../approvals.js';
-import { monthStatusesBulk } from './attendance.js';
+import { monthStatuses, monthStatusesBulk } from './attendance.js';
 
 export const router = Router();
 router.use(auth);
