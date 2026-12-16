@@ -103,8 +103,7 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
   }, []);
   const visible = ROUTES.filter((r) => r.show(user));
   const hiddenFromMenus = new Set(['/projects', '/profile', '/notifications', '/admin-notifications', '/health']);
-  const groups = [...new Set(visible.filter((r) => r.path !== '/' && r.group !== 'Approvals' && !hiddenFromMenus.has(r.path)).map((r) => r.group))];
-  const meRoute = visible.find((r) => r.path === '/profile');
+  const groups = [...new Set(visible.filter((r) => r.path !== '/' && r.group !== 'Approvals' && (r.group !== 'Me' || isEmp(user)) && !hiddenFromMenus.has(r.path)).map((r) => r.group))];
   // Sidebar groups use an exclusive accordion: opening one closes every other group.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('navOpen') || '{}'); } catch { return {}; } });
   const activeGroup = visible.filter((r) => r.path !== '/' && loc.pathname.startsWith(r.path)).sort((a, b) => b.path.length - a.path.length)[0]?.group;
@@ -146,7 +145,6 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
           {visible.filter((r) => r.path === '/projects').map((r) => (
             <NavLink key={r.path} to={r.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>{r.label}</NavLink>
           ))}
-          {meRoute && <NavLink to={meRoute.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>Me</NavLink>}
           {visible.filter((r) => r.path === '/approvals').map((r) => (
             <NavLink key={r.path} to={r.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>{r.label}</NavLink>
           ))}
