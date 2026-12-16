@@ -150,7 +150,7 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
           ))}
           {groups.map((g) => (
             <div key={g}>
-              <button type="button" className={`nav-group ${activeGroup === g ? 'active' : ''}`} aria-expanded={isOpen(g)} onClick={() => toggleGroup(g)}>{g === 'My Work' ? 'Projects & sprints' : g}<ChevronDown size={14} className={isOpen(g) ? '' : 'rot'} /></button>
+              <button type="button" className={`nav-group ${activeGroup === g ? 'active' : ''}`} aria-expanded={isOpen(g)} onClick={() => toggleGroup(g)}>{g}<ChevronDown size={14} className={isOpen(g) ? '' : 'rot'} /></button>
               {isOpen(g) && <div className="nav-menu">{visible.filter((r) => r.group === g && !hiddenFromMenus.has(r.path)).map((r) => (
                 <NavLink key={r.path} to={r.path} end={r.path === '/'} onClick={closeGroups} className={({ isActive }) => (isActive ? 'active' : '')}><span className="ico">{(() => { const I = ICON[r.path] ?? Circle; return <I size={17} strokeWidth={1.9} />; })()}</span>{r.label}</NavLink>
               ))}</div>}
