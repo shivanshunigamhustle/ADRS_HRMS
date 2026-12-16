@@ -276,7 +276,7 @@ router.get(
         probationDue: emps.filter((e) => e.probationEnd && !e.confirmedOn && e.probationEnd <= addDays(t, 30)).length,
       });
     } else if (u.panel === 'employee' && u.empId) {
-      const [leaveBal, pend, tasks, holidays, announcements, onb, team] = await Promise.all([
+      const [leaveBal, pend, tasks, holidays, announcements, onb, team, attendanceDays, workLogsThisMonth, latestTimesheet, latestPayslip] = await Promise.all([
         prisma.leaveBalance.findMany({ where: { empId: u.empId, year: new Date().getFullYear() } }),
         prisma.request.count({ where: { requesterId: u.empId, status: 'PENDING' } }),
         prisma.task.findMany({ where: { assigneeId: u.empId, status: { in: ['ASSIGNED', 'IN_PROGRESS', 'REOPENED', 'BLOCKED', 'ON_HOLD'] } }, orderBy: { dueDate: 'asc' }, take: 8 }),
@@ -284,12 +284,24 @@ router.get(
         prisma.announcement.findMany({ where: { audience: { in: ['ALL', 'EMPLOYEES'] } }, orderBy: { createdAt: 'desc' }, take: 3 }),
         prisma.onboardingTask.findMany({ where: { empId: u.empId, owner: 'EMPLOYEE', status: 'OPEN' } }),
         hasReports(u.empId),
+        monthStatuses(u.empId, month),
+        prisma.workLog.count({ where: { empId: u.empId, date: { gte: `${month}-01`, lte: `${month}-31` } } }),
+        prisma.timesheet.findFirst({ where: { empId: u.empId }, orderBy: { weekStart: 'desc' } }),
+        prisma.payslip.findFirst({ where: { empId: u.empId }, orderBy: { period: 'desc' }, select: { period: true, net: true } }),
       ]);
       const approver = team;
       const pendingForMe = approver ? (await (await import('../approvals.js')).inbox(u)).length : 0;
       const subs = approver ? await subordinates(u.empId) : [];
       const missingLogs = approver ? await prisma.workLog.count({ where: { empId: { in: subs }, status: 'SUBMITTED' } }) : 0;
-      res.json({ leaveBalance: leaveBal.reduce((a, b) => a + b.allocated - b.used, 0), pendingRequests: pend, tasks, holidays, announcements, onboarding: onb, isApprover: approver, pendingForMe, teamSize: subs.length, logsToReview: missingLogs });
+      const attendanceSummary: Record<string, number> = {};
+      attendanceDays.forEach((d) => (attendanceSummary[d.status] = (attendanceSummary[d.status] || 0) + 1));
+      const todayAttendance = attendanceDays.find((d) => d.date === t);
+      res.json({
+        leaveBalance: leaveBal.reduce((a, b) => a + b.allocated - b.used, 0), pendingRequests: pend, tasks, holidays, announcements, onboarding: onb,
+        isApprover: approver, pendingForMe, teamSize: subs.length, logsToReview: missingLogs,
+        attendanceToday: todayAttendance ?? { date: t, status: 'NOT_MARKED', hours: 0 }, attendanceSummary, workLogsThisMonth,
+        latestTimesheet, latestPayslip,
+      });
     } else res.json({});
   }),
 );

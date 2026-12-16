@@ -90,6 +90,18 @@ function EmployeeDash() {
             {d.isApprover && <Stat label="Waiting for my approval" value={d.pendingForMe} tone={d.pendingForMe ? 'warn' : undefined} hint={`Team of ${d.teamSize}`} />}
             {d.isApprover && <Stat label="Work logs to review" value={d.logsToReview} tone={d.logsToReview ? 'warn' : undefined} />}
           </div>
+          <div className="grid g4 mt">
+            <Stat label="Attendance today" value={title(d.attendanceToday?.status ?? 'NOT_MARKED')} hint={d.attendanceToday?.hours ? `${d.attendanceToday.hours} hours` : 'Open My day to check in'} tone={d.attendanceToday?.status === 'PRESENT' ? 'good' : undefined} />
+            <Stat label="Present this month" value={d.attendanceSummary?.PRESENT ?? 0} />
+            <Stat label="Work logs this month" value={d.workLogsThisMonth ?? 0} />
+            <Stat label="Latest timesheet" value={d.latestTimesheet ? title(d.latestTimesheet.status) : '—'} />
+          </div>
+          <div className="row gap wrap mt">
+            <Link to="/leave"><Btn kind="primary">Apply leave</Btn></Link>
+            <Link to="/worklogs"><Btn>Add work log</Btn></Link>
+            <Link to="/timesheets"><Btn>View timesheet</Btn></Link>
+            <Link to="/payslips"><Btn>Open payslip</Btn></Link>
+          </div>
           {d.onboarding?.length > 0 && <div className="alert warn mt">You have {d.onboarding.length} onboarding task(s): {d.onboarding.map((o: any) => o.title).join('; ')}. <Link to="/profile">Open profile</Link></div>}
           <div className="grid g-main mt">
             <Card title="My open tasks" actions={<Link to="/tasks">All tasks</Link>}>
