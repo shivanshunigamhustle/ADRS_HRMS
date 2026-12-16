@@ -246,20 +246,22 @@ router.get(
       const emps = await prisma.employee.findMany({ where: { status: { not: 'EXITED' } }, select: { id: true, doj: true, probationEnd: true, confirmedOn: true, departmentId: true, status: true } });
       const map = await monthStatusesBulk(emps.map((e) => e.id), month);
       const count = (s: string) => emps.filter((e) => map.get(e.id)?.find((d) => d.date === t)?.status === s).length;
-      const [pendingApprovals, openTickets, openReqs, joinersToday, onboarding, exited, runs, locks, clients, slaBreached, pendingTs, deptRows, last90] = await Promise.all([
+      const [pendingApprovals, openTickets, openReqs, joinersToday, onboarding, exited, runs, locks, clients, slaBreached, pendingTs, deptRows, last90, leaveSummary, upcomingHolidays] = await Promise.all([
         prisma.request.count({ where: { status: 'PENDING' } }),
         prisma.ticket.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] } } }),
         prisma.requisition.count({ where: { status: 'OPEN' } }),
         prisma.employee.count({ where: { doj: t } }),
         prisma.onboardingTask.count({ where: { status: 'OPEN' } }),
         prisma.employee.count({ where: { status: 'EXITED', exitDate: { gte: addDays(t, -365) } } }),
-        prisma.payrollRun.findFirst({ orderBy: { period: 'desc' } }),
+        prisma.payrollRun.findFirst({ orderBy: { period: 'desc' }, include: { payslips: { select: { gross: true, net: true } } } }),
         prisma.attendanceLock.findUnique({ where: { month } }),
         prisma.client.count({ where: { status: 'ACTIVE' } }),
         prisma.ticket.count({ where: { status: { in: ['OPEN', 'IN_PROGRESS'] }, slaDue: { lt: new Date() } } }),
         prisma.timesheet.count({ where: { status: { in: ['SUBMITTED', 'PENDING_CLIENT'] } } }),
         prisma.department.findMany({ include: { _count: { select: { employees: true } } } }),
         prisma.leaveRequest.count({ where: { status: 'PENDING' } }),
+        prisma.leaveRequest.aggregate({ where: { status: 'APPROVED', fromDate: { gte: `${month}-01`, lte: `${month}-31` } }, _count: { _all: true }, _sum: { days: true } }),
+        prisma.holiday.findMany({ where: { date: { gte: t } }, orderBy: { date: 'asc' }, take: 3 }),
       ]);
       const deployed = await prisma.allocation.count({ where: { status: 'ACTIVE' } });
       res.json({
@@ -267,7 +269,9 @@ router.get(
         attritionPct: emps.length ? Math.round((exited / (emps.length + exited)) * 1000) / 10 : 0,
         presentToday: count('PRESENT'), onLeaveToday: count('ON_LEAVE') + count('LWP'), notMarkedToday: count('NOT_MARKED'),
         pendingApprovals, pendingLeaves: last90, openTickets, slaBreached, openRequisitions: openReqs, joinersToday, openOnboardingTasks: onboarding,
-        latestPayroll: runs ? { period: runs.period, status: runs.status } : null, attendanceLocked: !!locks, activeClients: clients, deployedResources: deployed, pendingTimesheets: pendingTs,
+        latestPayroll: runs ? { period: runs.period, status: runs.status, totalGross: runs.payslips.reduce((a, p) => a + p.gross, 0), totalNet: runs.payslips.reduce((a, p) => a + p.net, 0), employees: runs.payslips.length } : null,
+        leaveSummary: { requests: leaveSummary._count._all, days: leaveSummary._sum.days ?? 0 }, upcomingHolidays,
+        attendanceLocked: !!locks, activeClients: clients, deployedResources: deployed, pendingTimesheets: pendingTs,
         byDepartment: deptRows.map((d) => ({ name: d.name, count: d._count.employees })),
         probationDue: emps.filter((e) => e.probationEnd && !e.confirmedOn && e.probationEnd <= addDays(t, 30)).length,
       });

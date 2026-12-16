@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   LayoutDashboard, Sun, Clock, Plane, ListChecks, PencilLine, Table2, IndianRupee, Wallet, UserRound, Star, Laptop, DoorOpen, CheckCheck, Users, UsersRound, UserPlus,
   CalendarCheck, CalendarDays, Building2, Eye, Trophy, Boxes, LogOut, ShieldCheck, Network, GitBranch, SlidersHorizontal, ScrollText, HeartPulse, Contact, FileText, Megaphone,
-  LifeBuoy, BarChart3, Bell as BellIcon, Menu, Briefcase, Circle, Moon, SunMedium, ChevronDown, FolderKanban, Award, Gift, Search, Settings2, Mail, LockKeyhole, RefreshCw, LogIn, type LucideIcon,
+  LifeBuoy, BarChart3, Bell as BellIcon, Menu, Briefcase, Circle, ChevronDown, FolderKanban, Award, Gift, Search, Settings2, Mail, LockKeyhole, RefreshCw, LogIn, type LucideIcon,
 } from 'lucide-react';
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, type User } from './auth';
@@ -36,7 +36,7 @@ const ROUTES: RouteDef[] = [
   // self-service
   { path: '/today', label: 'Today', group: 'My Work', show: isEmp, el: <Me.Today /> },
   { path: '/attendance', label: 'Attendance', group: 'My Work', show: isEmp, el: <Me.Attendance /> },
-  { path: '/leave', label: 'Leave', group: 'My Work', show: isEmp, el: <Me.Leave /> },
+  { path: '/leave', label: 'Leave', group: 'My Work', show: (u) => isEmp(u) && !['SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'].includes(u.role), el: <Me.Leave /> },
   { path: '/projects', label: 'Projects & sprints', group: 'My Work', show: (u) => u.panel !== 'client', el: <It.Projects /> },
   { path: '/tasks', label: 'Tasks', group: 'My Work', show: isEmp, el: <Me.Tasks /> },
   { path: '/worklogs', label: 'Work logs', group: 'My Work', show: isEmp, el: <Me.WorkLogs /> },
@@ -59,7 +59,7 @@ const ROUTES: RouteDef[] = [
   { path: '/teams', label: 'Teams & hierarchy', group: 'HR', show: inRoles('SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC', 'ADMIN_VIEWER'), el: <Hr.Teams /> },
   { path: '/recruitment', label: 'Recruitment', group: 'HR', show: inRoles('SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC', 'RECRUITER'), el: <Hr.Recruitment /> },
   { path: '/attendance-admin', label: 'Attendance admin', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC', 'PAYROLL_EXEC'), el: <Hr.AttendanceAdmin /> },
-  { path: '/leave-admin', label: 'Leave admin', group: 'HR', show: inRoles('SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC'), el: <Hr.LeaveAdmin /> },
+  { path: '/leave-admin', label: 'Leave', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'), el: <Hr.LeaveAdmin /> },
   { path: '/payroll', label: 'Payroll', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'PAYROLL_EXEC', 'FINANCE'), el: <Hr.Payroll /> },
   { path: '/clients', label: 'Clients & resources', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD', 'HR_EXEC', 'FINANCE', 'RECRUITER', 'PAYROLL_EXEC'), el: <Hr.Clients /> },
   { path: '/oversight', label: 'Work-log oversight', group: 'HR', show: any(inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'), (u) => u.isApprover), el: <Hr.Oversight /> },
@@ -84,29 +84,42 @@ const ROUTES: RouteDef[] = [
   { path: '/directory', label: 'Directory', group: 'Company', show: (u) => u.panel !== 'client', el: <Sh.Directory /> },
   { path: '/announcements', label: 'Announcements', group: 'Company', show: () => true, el: <Sh.Announcements /> },
   { path: '/tickets', label: 'Helpdesk', group: 'Company', show: () => true, el: <Sh.Tickets /> },
-  { path: '/reports', label: 'Reports', group: 'Company', show: (u) => u.panel === 'admin' || u.panel === 'hr', el: <Sh.Reports /> },
+  { path: '/reports', label: 'Reports', group: 'HR', show: (u) => u.panel === 'admin' || u.panel === 'hr', el: <Sh.Reports /> },
 ];
-
-function useTheme() {
-  const [t, setT] = useState<'light' | 'dark'>(() => { try { return localStorage.getItem('theme') === 'dark' ? 'dark' : 'light'; } catch { return 'light'; } });
-  useEffect(() => { document.documentElement.dataset.theme = t; try { localStorage.setItem('theme', t); } catch { /* storage blocked */ } }, [t]);
-  return [t, () => setT(t === 'light' ? 'dark' : 'light')] as const;
-}
 
 function Layout({ user, children }: { user: User; children: ReactNode }) {
   const { logout } = useAuth();
-  const [theme, toggleTheme] = useTheme();
   const [open, setOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const profileRef = useRef<HTMLDivElement>(null);
   const loc = useLocation();
+  useEffect(() => { document.documentElement.dataset.theme = 'dark'; try { localStorage.setItem('theme', 'dark'); } catch { /* storage blocked */ } }, []);
   useEffect(() => setOpen(false), [loc.pathname]);
+  useEffect(() => {
+    const closeProfile = (event: MouseEvent) => { if (!profileRef.current?.contains(event.target as Node)) setProfileOpen(false); };
+    document.addEventListener('mousedown', closeProfile);
+    return () => document.removeEventListener('mousedown', closeProfile);
+  }, []);
   const visible = ROUTES.filter((r) => r.show(user));
-  const groups = [...new Set(visible.map((r) => r.group))];
+  const groups = [...new Set(visible.filter((r) => r.path !== '/' && !['My Work', 'Me', 'Approvals'].includes(r.group)).map((r) => r.group))];
+  const meRoute = visible.find((r) => r.path === '/profile');
   // Sidebar groups use an exclusive accordion: opening one closes every other group.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('navOpen') || '{}'); } catch { return {}; } });
   const activeGroup = visible.filter((r) => r.path !== '/' && loc.pathname.startsWith(r.path)).sort((a, b) => b.path.length - a.path.length)[0]?.group;
-  useEffect(() => { if (activeGroup) setOpenGroups((o) => ({ ...o, [activeGroup]: true })); }, [activeGroup]);
   const isOpen = (g: string) => openGroups[g] ?? (g === 'Overview');
+  const closeGroups = () => {
+    setOpenGroups({});
+    try { localStorage.setItem('navOpen', '{}'); } catch { /* storage blocked */ }
+  };
+  useEffect(() => {
+    const closeOnPageClick = (event: PointerEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target && !target.closest('.sidebar')) closeGroups();
+    };
+    document.addEventListener('pointerdown', closeOnPageClick);
+    return () => document.removeEventListener('pointerdown', closeOnPageClick);
+  }, []);
   const toggleGroup = (g: string) => setOpenGroups((o) => {
     const next = !isOpen(g);
     const n = Object.fromEntries(groups.map((name) => [name, name === g && next]));
@@ -120,36 +133,45 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  const panelLabel = { admin: 'Admin panel', hr: 'HR panel', employee: 'Employee portal', client: 'Client portal' }[user.panel];
   return (
     <div className="shell">
       <a className="skip-link" href="#main">Skip to main content</a>
       {open && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Primary">
-        <div className="brand"><Logo height={54} /></div>
         <nav className="nav">
+          {visible.filter((r) => r.path === '/').map((r) => (
+            <NavLink key={r.path} to={r.path} end onClick={closeGroups} className={({ isActive }) => `top-dashboard-link ${isActive ? 'active' : ''}`}><span className="ico"><LayoutDashboard size={17} strokeWidth={1.9} /></span>{r.label}</NavLink>
+          ))}
+          {visible.filter((r) => r.path === '/projects').map((r) => (
+            <NavLink key={r.path} to={r.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>{r.label}</NavLink>
+          ))}
+          {meRoute && <NavLink to={meRoute.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>Me</NavLink>}
+          {visible.filter((r) => r.path === '/approvals').map((r) => (
+            <NavLink key={r.path} to={r.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>{r.label}</NavLink>
+          ))}
           {groups.map((g) => (
             <div key={g}>
-              <button type="button" className="nav-group" aria-expanded={isOpen(g)} onClick={() => toggleGroup(g)}>{g}<ChevronDown size={14} className={isOpen(g) ? '' : 'rot'} /></button>
-              {isOpen(g) && visible.filter((r) => r.group === g).map((r) => (
-                <NavLink key={r.path} to={r.path} end={r.path === '/'} className={({ isActive }) => (isActive ? 'active' : '')}><span className="ico">{(() => { const I = ICON[r.path] ?? Circle; return <I size={17} strokeWidth={1.9} />; })()}</span>{r.label}</NavLink>
-              ))}
+              <button type="button" className={`nav-group ${activeGroup === g ? 'active' : ''}`} aria-expanded={isOpen(g)} onClick={() => toggleGroup(g)}>{g === 'My Work' ? 'Projects & sprints' : g}<ChevronDown size={14} className={isOpen(g) ? '' : 'rot'} /></button>
+              {isOpen(g) && <div className="nav-menu">{visible.filter((r) => r.group === g && r.path !== '/notifications' && r.path !== '/admin-notifications' && r.path !== '/health').map((r) => (
+                <NavLink key={r.path} to={r.path} end={r.path === '/'} onClick={closeGroups} className={({ isActive }) => (isActive ? 'active' : '')}><span className="ico">{(() => { const I = ICON[r.path] ?? Circle; return <I size={17} strokeWidth={1.9} />; })()}</span>{r.label}</NavLink>
+              ))}</div>}
             </div>
           ))}
         </nav>
       </aside>
       <div className="main">
         <header className="topbar">
-          <div className="row gap"><button className="icon-btn menu-btn" onClick={() => setOpen(!open)} aria-label="Menu"><Menu size={19} /></button><span className="muted">{panelLabel}{user.client ? ` · ${user.client.name}` : ''}</span></div>
+          <div className="row gap"><button className="icon-btn menu-btn" onClick={() => setOpen(!open)} aria-label="Menu"><Menu size={19} /></button><div className="topbar-brand"><Logo height={48} /></div></div>
           <div className="row gap">
             <button className="icon-btn global-search-button" onClick={() => setSearchOpen(true)} aria-label="Search pages" title="Search pages (Ctrl+K)"><Search size={19} /><span>Search</span><kbd>Ctrl K</kbd></button>
-            <button className="icon-btn" onClick={toggleTheme} aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} theme`} title="Toggle theme">{theme === 'light' ? <Moon size={19} /> : <SunMedium size={19} />}</button>
             <Bell />
-            <div className="userchip">
-              <div className="avatar">{(user.employee?.name ?? user.email)[0].toUpperCase()}</div>
-              <div className="who"><div style={{ fontWeight: 600 }}>{user.employee?.name ?? user.email}</div><div className="muted" style={{ fontSize: 12 }}>{user.role.replace(/_/g, ' ')}</div></div>
+            <div className="profile-menu-wrap" ref={profileRef}>
+              <button className="userchip" type="button" aria-expanded={profileOpen} onClick={() => setProfileOpen(!profileOpen)}>
+                <div className="avatar">{(user.employee?.name ?? user.email)[0].toUpperCase()}</div>
+                <div className="who"><div style={{ fontWeight: 600 }}>{user.employee?.name ?? user.email}</div><div className="muted" style={{ fontSize: 12 }}>{user.role.replace(/_/g, ' ')}</div></div>
+              </button>
+              {profileOpen && <div className="dropdown profile-dropdown"><div className="profile-role">{user.role.replace(/_/g, ' ')}</div><button type="button" className="profile-signout" onClick={logout}><LogOut size={16} /> Sign out</button></div>}
             </div>
-            <Btn kind="ghost" onClick={logout}><LogOut size={16} style={{ marginRight: 6, verticalAlign: -3 }} />Sign out</Btn>
           </div>
         </header>
         <main className="content" id="main">{children}</main>

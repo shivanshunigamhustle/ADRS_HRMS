@@ -20,7 +20,7 @@ function StaffDash() {
   const s = useLoad(() => api.get('/dashboard'), []);
   return (
     <>
-      <PageHeader title={`${user!.panel === 'admin' ? 'Executive' : 'HR'} dashboard`} sub={`Welcome back, ${user!.employee?.name ?? user!.email}`} actions={user!.employee && <Link to="/today"><Btn kind="primary">Open my day</Btn></Link>} />
+      <PageHeader title="Dashboard" sub={`Welcome back, ${user!.employee?.name ?? user!.email}`} actions={user!.employee && <Link to="/today"><Btn kind="primary">Open my day</Btn></Link>} />
  <Async state={s}>{(d: any) => (
         <>
           {d.headcount === 0 && (
@@ -45,11 +45,17 @@ function StaffDash() {
             <Stat label="Deployed to clients" value={d.deployedResources} hint={`${d.activeClients} active clients`} />
             <Stat label="Timesheets awaiting approval" value={d.pendingTimesheets} />
           </div>
+          <div className="grid g4 mt">
+            <Stat label="Payroll payable" value={d.latestPayroll ? inr(d.latestPayroll.totalNet) : '—'} hint={d.latestPayroll ? `${d.latestPayroll.period} · ${d.latestPayroll.employees} employees` : 'No payroll run yet'} />
+            <Stat label="Leave taken this month" value={`${d.leaveSummary?.days ?? 0} days`} hint={`${d.leaveSummary?.requests ?? 0} approved requests`} />
+            <Stat label="On leave today" value={d.onLeaveToday} tone={d.onLeaveToday ? 'warn' : undefined} />
+            <Stat label="Upcoming holidays" value={d.upcomingHolidays?.length ?? 0} />
+          </div>
           <div className="grid g2 mt">
             <Card title="Compliance & workflow alerts">
               <ul className="list">
                 <li><span>Attendance lock this month</span><Badge v={d.attendanceLocked ? 'APPROVED' : 'OPEN'} text={d.attendanceLocked ? 'Locked' : 'Open'} /></li>
-                <li><span>Latest payroll run</span>{d.latestPayroll ? <span>{d.latestPayroll.period} <Badge v={d.latestPayroll.status} /></span> : <span className="muted">None</span>}</li>
+                <li><span>Latest payroll run</span>{d.latestPayroll ? <span>{d.latestPayroll.period} · {inr(d.latestPayroll.totalNet)} <Badge v={d.latestPayroll.status} /></span> : <span className="muted">None</span>}</li>
                 <li><span>Probation confirmations due (30d)</span><b>{d.probationDue}</b></li>
                 <li><span>Open onboarding tasks</span><b>{d.openOnboardingTasks}</b></li>
                 <li><span>Joiners today</span><b>{d.joinersToday}</b></li>
