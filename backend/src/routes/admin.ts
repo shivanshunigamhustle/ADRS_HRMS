@@ -7,7 +7,7 @@ import { prisma, h, bad, forbidden, notFound, R, ROLES, MAX_SUPER_ADMINS, audit,
 import { auth, requireRoles, me } from '../auth.js';
 import { runEscalations } from '../approvals.js';
 import { tempPassword, emailCredentials } from './employees.js';
-import { sendMail, emailConfigured, smtpSummary, setSmtp, verifySmtp, type SmtpCfg } from '../mailer.js';
+import { sendMail, emailConfigured, smtpSummary, smtpLastError, setSmtp, verifySmtp, type SmtpCfg } from '../mailer.js';
 import { encrypt, decrypt } from '../core.js';
 
 export const router = Router();
@@ -209,7 +209,10 @@ router.post(
   h(async (req, res) => {
     const to = z.string().email().parse(req.body.to);
     if (!emailConfigured()) throw bad('Email delivery is not configured. Set Brevo API or SMTP settings and restart the API.');
-    try { await sendMail(to, 'ADRS HRMS test e-mail', 'Email is working', '<p>Your SMTP settings are correct. Credential and notification e-mails will be delivered.</p>', 'Your SMTP settings are correct.'); }
+    try {
+      const sent = await sendMail(to, 'ADRS HRMS test e-mail', 'Email is working', '<p>Your email settings are correct. Credential, notification and password-reset e-mails will be delivered.</p>', 'Your email settings are correct.');
+      if (!sent) throw new Error(smtpLastError() || 'The mail provider did not accept the message.');
+    }
     catch (e: any) { throw bad(`Email delivery error: ${e.message}`); }
     res.json({ ok: true });
   }),
