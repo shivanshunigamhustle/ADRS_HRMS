@@ -61,6 +61,18 @@ router.post(
     res.json(t);
   }),
 );
+router.patch(
+  '/leave/types/:id',
+  requireRoles('SUPER_ADMIN'),
+  h(async (req, res) => {
+    const b = z.object({ code: z.string().min(1).optional(), name: z.string().min(2).optional(), annualQuota: z.number().min(0).optional(), paid: z.boolean().optional(), carryForward: z.number().min(0).optional() }).parse(req.body);
+    if (!Object.keys(b).length) throw bad('At least one leave type field is required');
+    const old = await prisma.leaveType.findUniqueOrThrow({ where: { id: req.params.id } });
+    const t = await prisma.leaveType.update({ where: { id: req.params.id }, data: b });
+    await audit(me(req), 'UPDATE', 'LeaveType', t.id, old, t);
+    res.json(t);
+  }),
+);
 
 router.get(
   '/leave/holidays',

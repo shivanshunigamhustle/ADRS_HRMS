@@ -211,6 +211,8 @@ export function AttendanceAdmin() {
 
 // ================= Leave admin =================
 export function LeaveAdmin() {
+  const { user } = useAuth();
+  const isSuper = user?.role === 'SUPER_ADMIN';
   const types = useLoad(() => api.get<any[]>('/leave/types'), []);
   const hol = useLoad(() => api.get<any[]>('/leave/holidays'), []);
   const emps = useLoad(() => api.get<any[]>('/directory'), []);
@@ -218,6 +220,7 @@ export function LeaveAdmin() {
   const [tab, setTab] = useState('requests');
   const [adj, setAdj] = useState(false);
   const [addT, setAddT] = useState(false);
+  const [editT, setEditT] = useState<any>(null);
   const [addH, setAddH] = useState(false);
   const { run } = useAction();
   return (
@@ -226,10 +229,11 @@ export function LeaveAdmin() {
       <Tabs tabs={[{ key: 'requests', label: 'All requests' }, { key: 'calendar', label: 'Leave calendar' }, { key: 'types', label: 'Leave types' }, { key: 'holidays', label: 'Holidays' }]} value={tab} onChange={setTab} />
       {tab === 'requests' && <Card pad={false}><Async state={all} empty="No leave requests.">{(rows) => <Table search cols={[{ key: 'e', label: 'Employee', render: (r: any) => r.employee.name }, { key: 'type', label: 'Type' }, { key: 'fromDate', label: 'From', render: (r: any) => fmtDate(r.fromDate) }, { key: 'toDate', label: 'To', render: (r: any) => fmtDate(r.toDate) }, { key: 'days', label: 'Days' }, { key: 'status', label: 'Status', render: (r: any) => <Badge v={r.status} /> }]} rows={rows} />}</Async></Card>}
       {tab === 'calendar' && <LeaveCalendar />}
-      {tab === 'types' && <Card pad={false} actions={undefined}><div style={{ padding: 12 }}><Btn onClick={() => setAddT(true)}>Add leave type</Btn></div><Async state={types}>{(rows) => <Table cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Name' }, { key: 'annualQuota', label: 'Annual quota' }, { key: 'paid', label: 'Paid', render: (r: any) => r.paid ? 'Yes' : 'No (LOP)' }, { key: 'carryForward', label: 'Carry-forward limit' }]} rows={rows} />}</Async></Card>}
+      {tab === 'types' && <Card pad={false} actions={undefined}><div style={{ padding: 12 }}><Btn onClick={() => setAddT(true)}>Add leave type</Btn></div><Async state={types}>{(rows) => <Table cols={[{ key: 'code', label: 'Code' }, { key: 'name', label: 'Name' }, { key: 'annualQuota', label: 'Annual quota' }, { key: 'paid', label: 'Paid', render: (r: any) => r.paid ? 'Yes' : 'No (LOP)' }, { key: 'carryForward', label: 'Carry-forward limit' }, ...(isSuper ? [{ key: 'edit', label: '', render: (r: any) => <Btn className="sm" onClick={() => setEditT(r)}>Edit</Btn> }] : [])]} rows={rows} />}</Async></Card>}
       {tab === 'holidays' && <Card pad={false}><div style={{ padding: 12 }}><Btn onClick={() => setAddH(true)}>Add holiday</Btn></div><Async state={hol}>{(rows) => <Table cols={[{ key: 'date', label: 'Date', render: (r: any) => fmtDate(r.date) }, { key: 'name', label: 'Holiday' }, { key: 'location', label: 'Location' }, { key: 'x', label: '', render: (r: any) => <Btn className="sm" onClick={() => run(async () => { await api.del(`/leave/holidays/${r.id}`); hol.reload(); })}>Remove</Btn> }]} rows={rows} />}</Async></Card>}
       {adj && <FormModal title="Adjust leave balance" fields={[{ name: 'empId', label: 'Employee', type: 'select', required: true, options: opts(emps.data, (e) => `${e.name} (${e.empCode})`) }, { name: 'typeId', label: 'Leave type', type: 'select', required: true, options: opts(types.data) }, { name: 'delta', label: 'Days to add (negative to deduct)', type: 'number', step: '0.5', required: true }, { name: 'note', label: 'Reason (ledgered)', required: true }]} onSubmit={async (v) => { await api.post('/leave/adjust', v); }} onClose={() => setAdj(false)} />}
       {addT && <FormModal title="Add leave type" fields={[{ name: 'code', label: 'Code', required: true }, { name: 'name', label: 'Name', required: true }, { name: 'annualQuota', label: 'Annual quota', type: 'number', required: true }, { name: 'paid', label: 'Paid leave', type: 'checkbox' }]} initial={{ paid: true }} onSubmit={async (v) => { await api.post('/leave/types', v); types.reload(); }} onClose={() => setAddT(false)} />}
+      {editT && <FormModal title={`Edit leave type — ${editT.code}`} fields={[{ name: 'code', label: 'Code', required: true }, { name: 'name', label: 'Name', required: true }, { name: 'annualQuota', label: 'Annual quota', type: 'number', required: true }, { name: 'paid', label: 'Paid leave', type: 'checkbox' }, { name: 'carryForward', label: 'Carry-forward limit', type: 'number', required: true }]} initial={editT} onSubmit={async (v) => { await api.patch(`/leave/types/${editT.id}`, v); setEditT(null); types.reload(); }} onClose={() => setEditT(null)} />}
       {addH && <FormModal title="Add holiday" fields={[{ name: 'date', label: 'Date', type: 'date', required: true }, { name: 'name', label: 'Name', required: true }]} onSubmit={async (v) => { await api.post('/leave/holidays', v); hol.reload(); }} onClose={() => setAddH(false)} />}
     </>
   );
