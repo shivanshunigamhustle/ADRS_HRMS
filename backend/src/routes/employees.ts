@@ -7,7 +7,7 @@ import multer from 'multer';
 import { z } from 'zod';
 import {
   prisma, h, bad, forbidden, notFound, R, MAX_SUPER_ADMINS, audit, encrypt, decrypt, mask, today, notifyEmp, notifyUser,
-  PAN_RE, IFSC_RE, MOBILE_RE, verhoeff,
+  ACCOUNT_NO_RE, PAN_RE, IFSC_RE, MOBILE_RE, verhoeff,
 } from '../core.js';
 import { auth, requireRoles, me, meEmp, isManagerOf } from '../auth.js';
 import { createRequest, registerHandler } from '../approvals.js';
@@ -265,6 +265,7 @@ registerHandler('PROFILE_CHANGE', {
 function validateField(k: string, v: string) {
   if (k === 'pan' && !PAN_RE.test(v)) throw bad('Invalid PAN format');
   if (k === 'ifsc' && !IFSC_RE.test(v)) throw bad('Invalid IFSC format');
+  if (k === 'accountNo' && !ACCOUNT_NO_RE.test(v)) throw bad('Invalid bank account number: enter 9–18 digits');
   if (k === 'aadhaar' && !verhoeff(v)) throw bad('Invalid Aadhaar number');
   if (k === 'phone' && !MOBILE_RE.test(v)) throw bad('Invalid mobile number');
 }
@@ -307,7 +308,7 @@ function prepare(b: Record<string, any>) {
   for (const k of SENSITIVE) if (typeof d[k] === 'string' && /^X+\w{0,4}$/.test(d[k])) delete d[k];
   if (d.pan) d.pan = String(d.pan).toUpperCase();
   if (d.ifsc) d.ifsc = String(d.ifsc).toUpperCase();
-  for (const k of ['pan', 'ifsc', 'aadhaar', 'phone']) if (d[k]) validateField(k, d[k]);
+  for (const k of ['pan', 'ifsc', 'accountNo', 'aadhaar', 'phone']) if (d[k]) validateField(k, d[k]);
   for (const k of SENSITIVE) if (d[k]) d[k] = encrypt(d[k]);
   return d;
 }

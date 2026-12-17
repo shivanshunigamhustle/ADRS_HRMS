@@ -45,9 +45,9 @@ app.use((req, res, next) => {
 app.get('/api/health', (_q, res) => res.json({ status: 'ok' }));
 app.get('/api/v1/health', (_q, res) => res.json({ status: 'ok' }));
 // Public, read-only logo used by transactional e-mails when no separate
-// frontend URL is configured. Keeping this endpoint outside authentication is
-// required because mail clients fetch it without an app session.
-app.get('/api/v1/mail-logo.png', (_q, res) => {
+// frontend URL is configured. Keeping these endpoints outside authentication
+// is required because mail clients fetch them without an app session.
+const sendMailLogo = (_q: express.Request, res: express.Response) => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const logo = [
     path.resolve(here, '../assets/logo.png'),
@@ -56,7 +56,10 @@ app.get('/api/v1/mail-logo.png', (_q, res) => {
   ].find((candidate) => fs.existsSync(candidate));
   if (!logo) return res.status(404).end();
   res.type('png').sendFile(logo);
-});
+};
+app.get('/api/v1/mail-logo.png', sendMailLogo);
+// Backwards-compatible path used by already-generated email HTML.
+app.get('/adrs-logo-reference.png', sendMailLogo);
 app.use('/api/v1', inboundRouter);
 const api = express.Router();
 api.use('/auth', authRouter);
