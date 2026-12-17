@@ -193,7 +193,7 @@ router.get(
   requireRoles(...R.ADMIN_ANY),
   (_q, res) =>
     res.json([
-      { name: 'Email delivery', status: emailConfigured() ? 'ACTIVE' : 'NOT_CONFIGURED', note: emailConfigured() ? 'Credential and notification e-mails are delivered through Gmail SMTP.' : 'Set Gmail SMTP settings in backend/.env and restart the API. Until then e-mails print in the API console.' },
+      { name: 'Email delivery', status: emailConfigured() ? 'ACTIVE' : 'NOT_CONFIGURED', note: emailConfigured() ? 'Credential, notification and password-reset e-mails are enabled.' : 'Configure Brevo API or SMTP settings and restart the API. Until then e-mails print in the API console.' },
       { name: 'SMS / WhatsApp Business', status: 'NOT_CONFIGURED', note: 'Optional per notification catalogue (Spec 6.12).' },
       { name: 'Biometric devices', status: 'READY', note: 'Punch table is source-tagged; add POST /attendance/devices/push when devices are selected (Spec 6.2.1A).' },
       { name: 'Bank payout file', status: 'ACTIVE', note: 'Generic CSV bank advice; per-bank formats to be added.' },
@@ -208,7 +208,7 @@ router.post(
   requireRoles('SUPER_ADMIN'),
   h(async (req, res) => {
     const to = z.string().email().parse(req.body.to);
-    if (!emailConfigured()) throw bad('Email delivery is not configured. Set SMTP_HOST / SMTP_USER / SMTP_PASS in backend/.env and restart the API.');
+    if (!emailConfigured()) throw bad('Email delivery is not configured. Set Brevo API or SMTP settings and restart the API.');
     try { await sendMail(to, 'ADRS HRMS test e-mail', 'Email is working', '<p>Your SMTP settings are correct. Credential and notification e-mails will be delivered.</p>', 'Your SMTP settings are correct.'); }
     catch (e: any) { throw bad(`Email delivery error: ${e.message}`); }
     res.json({ ok: true });

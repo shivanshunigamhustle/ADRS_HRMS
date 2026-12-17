@@ -32,11 +32,16 @@ const build = (c: SmtpCfg) =>
 const getTransport = () => (transport ??= build(cfg()!));
 const brevoApiConfigured = () => !!process.env.BREVO_API_KEY;
 
-// Production mail delivery is Brevo API only. SMTP is never used for sending.
-export const emailConfigured = () => brevoApiConfigured() && !!process.env.BREVO_FROM_EMAIL?.trim();
-export const smtpSummary = () => brevoApiConfigured()
+// Use Brevo when its environment credentials are present; otherwise allow the
+// SMTP settings configured in the Admin screen (or SMTP_* environment vars).
+const brevoConfigured = () => brevoApiConfigured() && !!process.env.BREVO_FROM_EMAIL?.trim();
+const smtpConfigured = () => !!cfg()?.host;
+export const emailConfigured = () => brevoConfigured() || smtpConfigured();
+export const smtpSummary = () => brevoConfigured()
   ? { host: 'api.brevo.com', port: 443, secure: true, user: undefined, from: process.env.BREVO_FROM_EMAIL, provider: 'brevo-api', source: 'env' }
-  : null;
+  : smtpConfigured()
+    ? { ...cfg(), provider: 'smtp', source: override ? 'app' : 'env' }
+    : null;
 /** Throws a readable error if the server rejects the connection / credentials. */
 export const verifySmtp = async (c: SmtpCfg) => { await build(c).verify(); };
 
@@ -63,7 +68,7 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
     if (process.env.NODE_ENV !== 'test') console.log(`\n[email — SMTP not configured, printed instead]\n  To: ${to}\n  Subject: ${subject}\n  ${text}\n`);
     return false;
   }
-  if (brevoApiConfigured()) {
+  if (brevoConfigured()) {
     const configuredFrom = process.env.BREVO_FROM_EMAIL || '';
     const fromEmail = configuredFrom.trim();
     const fromName = process.env.BREVO_FROM_NAME || 'ADRS HRMS';
