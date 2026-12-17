@@ -1,6 +1,9 @@
 import express, { type ErrorRequestHandler } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { ZodError } from 'zod';
 import { prisma, HttpError, audit } from './core.js';
 import { startJobs } from './jobs.js';
@@ -41,6 +44,19 @@ app.use((req, res, next) => {
 
 app.get('/api/health', (_q, res) => res.json({ status: 'ok' }));
 app.get('/api/v1/health', (_q, res) => res.json({ status: 'ok' }));
+// Public, read-only logo used by transactional e-mails when no separate
+// frontend URL is configured. Keeping this endpoint outside authentication is
+// required because mail clients fetch it without an app session.
+app.get('/api/v1/mail-logo.png', (_q, res) => {
+  const here = path.dirname(fileURLToPath(import.meta.url));
+  const logo = [
+    path.resolve(here, '../assets/logo.png'),
+    path.resolve(process.cwd(), 'assets/logo.png'),
+    path.resolve(process.cwd(), 'backend/assets/logo.png'),
+  ].find((candidate) => fs.existsSync(candidate));
+  if (!logo) return res.status(404).end();
+  res.type('png').sendFile(logo);
+});
 app.use('/api/v1', inboundRouter);
 const api = express.Router();
 api.use('/auth', authRouter);

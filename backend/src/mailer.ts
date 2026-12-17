@@ -71,7 +71,13 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
     const html = htmlOverride ?? wrap(title, bodyHtml);
   // Use a public HTTPS image URL. Many email clients block data: URLs and
   // Brevo attachments are shown separately instead of at the top of the mail.
-  const logoUrl = process.env.BREVO_LOGO_URL || (process.env.APP_URL ? new URL('/adrs-logo-reference.png', process.env.APP_URL).toString() : '');
+  // Prefer the frontend host for static assets. APP_URL usually points at the
+  // API service, where the frontend logo path does not exist. The API fallback
+  // is served by index.ts and keeps the logo working when only APP_URL is set.
+  const publicAppUrl = process.env.APP_URL || process.env.FRONTEND_URL || 'https://adrs-hrms-frontend.onrender.com';
+  const frontendUrl = process.env.FRONTEND_URL?.trim();
+  const logoUrl = process.env.BREVO_LOGO_URL?.trim()
+    || (frontendUrl ? new URL('/adrs-logo-reference.png', frontendUrl).toString() : new URL('/api/v1/mail-logo.png', publicAppUrl).toString());
   const inlineHtml = logoUrl ? html.replaceAll('cid:adrs-logo', logoUrl) : html;
   const payload: any = { sender: { email: fromEmail, name: fromName }, replyTo: { email: replyTo }, to: [{ email: to }], subject, htmlContent: inlineHtml, textContent: text };
     try {
