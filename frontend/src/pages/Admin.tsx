@@ -53,6 +53,7 @@ export function Org() {
   const [form, setForm] = useState<string | null>(null);
   const { user } = useAuth();
   const can = ['SUPER_ADMIN', 'HR_HEAD'].includes(user!.role);
+  const holidayCan = user!.role === 'SUPER_ADMIN';
   const { run } = useAction();
   return (
     <>
@@ -60,11 +61,11 @@ export function Org() {
       <div className="grid g3">
         <Card title="Departments" actions={can && <Btn className="sm" onClick={() => setForm('dep')}>Add</Btn>}><Async state={dep}>{(rows) => <ul className="list">{rows.map((d) => <li key={d.id}>{d.name}</li>)}</ul>}</Async></Card>
         <Card title="Designations" actions={can && <Btn className="sm" onClick={() => setForm('des')}>Add</Btn>}><Async state={des}>{(rows) => <ul className="list">{rows.map((d) => <li key={d.id}><span>{d.name}</span><span className="muted">{d.grade}</span></li>)}</ul>}</Async></Card>
-        <Card title="Holiday calendar" actions={can && <Btn className="sm" onClick={() => setForm('hol')}>Add</Btn>}><Async state={hol}>{(rows) => <ul className="list">{rows.map((h) => <li key={h.id}><span>{h.name}</span><span className="muted">{fmtDate(h.date)} {can && <button className="link" onClick={() => run(async () => { await api.del(`/leave/holidays/${h.id}`); hol.reload(); })}>✕</button>}</span></li>)}</ul>}</Async></Card>
+        <Card title="Holiday calendar" actions={holidayCan && <Btn className="sm" onClick={() => setForm('hol')}>Add</Btn>}><Async state={hol}>{(rows) => <ul className="list">{rows.map((h) => <li key={h.id}><span>{h.name}</span><span className="muted">{fmtDate(h.date)} {holidayCan && <button className="link" onClick={() => run(async () => { await api.del(`/leave/holidays/${h.id}`); hol.reload(); })}>✕</button>}</span></li>)}</ul>}</Async></Card>
       </div>
       {form === 'dep' && <FormModal title="Add department" fields={[{ name: 'name', label: 'Name', required: true }]} onSubmit={async (v) => { await api.post('/org/departments', v); dep.reload(); }} onClose={() => setForm(null)} />}
       {form === 'des' && <FormModal title="Add designation" fields={[{ name: 'name', label: 'Name', required: true }, { name: 'grade', label: 'Grade' }]} onSubmit={async (v) => { await api.post('/org/designations', v); des.reload(); }} onClose={() => setForm(null)} />}
-      {form === 'hol' && <FormModal title="Add holiday" fields={[{ name: 'date', label: 'Date', type: 'date', required: true }, { name: 'name', label: 'Name', required: true }]} onSubmit={async (v) => { await api.post('/leave/holidays', v); hol.reload(); }} onClose={() => setForm(null)} />}
+      {form === 'hol' && holidayCan && <FormModal title="Add holiday" fields={[{ name: 'date', label: 'Date', type: 'date', required: true }, { name: 'name', label: 'Name', required: true }]} onSubmit={async (v) => { await api.post('/leave/holidays', v); hol.reload(); }} onClose={() => setForm(null)} />}
     </>
   );
 }
@@ -100,12 +101,15 @@ export function Settings() {
   const { run, busy } = useAction();
   const can = ['SUPER_ADMIN', 'HR_HEAD'].includes(user!.role);
   const cur = v ?? s.data ?? {};
+  const weeklyOffs = Array.isArray(cur.weeklyOffs) ? cur.weeklyOffs : [];
+  const weekDays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   return (
     <>
       <PageHeader title="Policy configuration" sub="Statutory rates and thresholds are configuration, not code. Have your compliance consultant validate them each financial year." actions={can && v && <Btn kind="primary" busy={busy} onClick={() => run(async () => { await api.put('/admin/settings', v); setV(null); s.reload(); }, 'Policies saved (audited)')}>Save changes</Btn>} />
       <Async state={s}>{(d) => (
         <Card><div className="form-grid">
-          {Object.keys(LABELS).map((k) => (
+           <div className="field full"><span>Weekly off days</span><div className="row gap wrap">{weekDays.map((day, i) => <label key={day} className="check"><input type="checkbox" disabled={!can} checked={weeklyOffs.includes(i)} onChange={(e) => setV({ ...cur, weeklyOffs: e.target.checked ? [...weeklyOffs, i].sort() : weeklyOffs.filter((x: number) => x !== i) })} /><span>{day}</span></label>)}</div><small className="muted">Saturday is working unless selected here.</small></div>
+           {Object.keys(LABELS).map((k) => (
             <label key={k} className={`field ${typeof d[k] === 'boolean' ? 'check' : ''}`}>
               {typeof d[k] !== 'boolean' && <span>{LABELS[k]}</span>}
               {typeof d[k] === 'boolean' ? <><input type="checkbox" disabled={!can} checked={!!cur[k]} onChange={(e) => setV({ ...cur, [k]: e.target.checked })} /><span>{LABELS[k]}</span></>

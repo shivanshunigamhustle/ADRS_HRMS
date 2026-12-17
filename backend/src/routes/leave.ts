@@ -71,7 +71,7 @@ router.get(
 );
 router.post(
   '/leave/holidays',
-  requireRoles('SUPER_ADMIN', 'HR_HEAD'),
+  requireRoles('SUPER_ADMIN'),
   h(async (req, res) => {
     const b = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), name: z.string().min(2), location: z.string().default('ALL'), optional: z.boolean().default(false) }).parse(req.body);
     const x = await prisma.holiday.create({ data: b });
@@ -81,7 +81,7 @@ router.post(
 );
 router.delete(
   '/leave/holidays/:id',
-  requireRoles('SUPER_ADMIN', 'HR_HEAD'),
+  requireRoles('SUPER_ADMIN'),
   h(async (req, res) => {
     await prisma.holiday.delete({ where: { id: req.params.id } });
     await audit(me(req), 'DELETE', 'Holiday', req.params.id);

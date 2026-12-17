@@ -66,7 +66,7 @@ export const R = {
 
 // ---------- settings (policy configuration, Spec AD-05) ----------
 export const DEFAULT_SETTINGS: Record<string, unknown> = {
-  weeklyOffs: [0, 6], // Sunday, Saturday
+  weeklyOffs: [0], // Sunday; Saturday is a working day
   regularisationMonthlyLimit: 3,
   regularisationWindowDays: 7,
   worklogBackdateDays: 3,

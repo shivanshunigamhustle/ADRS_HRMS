@@ -163,7 +163,7 @@ export function LeaveCalendar({ onDateClick }: { onDateClick?: (date: string) =>
       {Array.from({ length: first }).map((_, i) => <div key={`blank-${i}`} />)}
       {days.map((date) => {
         const dayLeaves = rows.filter((r: any) => r.fromDate <= date && r.toDate >= date);
-        const weekend = [0, 6].includes(new Date(`${date}T00:00:00`).getDay());
+        const weekend = [0].includes(new Date(`${date}T00:00:00`).getDay());
         const holiday = holidayDates.get(date);
         const clickable = !!onDateClick && date >= todayStr() && !holiday && !weekend && !dayLeaves.length;
         return <div key={date} className={`leave-day ${dayLeaves.length ? 'has-leave' : ''} ${holiday || weekend ? 'holiday-day' : ''} ${clickable ? 'leave-clickable' : ''}`} onClick={() => clickable && onDateClick(date)} title={clickable ? 'Click to apply for leave' : (holiday ?? '')}>
