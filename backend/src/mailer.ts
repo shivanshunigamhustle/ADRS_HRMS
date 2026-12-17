@@ -121,6 +121,11 @@ export const credentialsMail = (to: string, role: string, tempPassword: string, 
     `<p>Hello${details?.name ? ` <b>${details.name}</b>` : ''},</p><p>Your ADRS HRMS account is ready with the role <b>${role.replace(/_/g, ' ')}</b>.</p>${details ? `<table style="margin:12px 0"><tr><td style="color:#667089;padding-right:18px">Employee ID</td><td><b>${details.empCode ?? '-'}</b></td></tr><tr><td style="color:#667089;padding-right:18px">Department</td><td><b>${details.department ?? '-'}</b></td></tr><tr><td style="color:#667089;padding-right:18px">Designation</td><td><b>${details.designation ?? '-'}</b></td></tr><tr><td style="color:#667089;padding-right:18px">Joining date</td><td><b>${details.doj ?? '-'}</b></td></tr></table>` : ''}${appUrl ? `<p>Sign in at <a href="${appUrl}">${appUrl}</a></p>` : ''}<table style="margin:12px 0"><tr><td style="color:#667089;padding-right:12px">Login</td><td><b>${to}</b></td></tr><tr><td style="color:#667089;padding-right:12px">Temporary password</td><td><b style="font-family:monospace">${tempPassword}</b></td></tr></table><p>You will be asked to choose a new password the first time you sign in.</p>`,
     `An ADRS HRMS account was created for you (${role}).${appUrl ? ` Sign in at ${appUrl}` : ''} Use ${to} with temporary password ${tempPassword}. You must change it at first login.`);
 
+export const passwordResetMail = (to: string, resetUrl: string) =>
+  sendMail(to, 'Reset your ADRS HRMS password', 'Password reset requested',
+    `<p>We received a request to reset your ADRS HRMS password.</p><p><a href="${resetUrl}" style="display:inline-block;padding:11px 18px;background:#2f5bea;color:#fff;text-decoration:none;border-radius:7px;font-weight:700">Reset password</a></p><p>This link expires in 30 minutes and can be used only once. If you did not request this, you can safely ignore this email.</p>`,
+    `Reset your ADRS HRMS password using this link (expires in 30 minutes): ${resetUrl}`);
+
 export const notificationMail = (to: string, title: string, body?: string | null) =>
   sendMail(to, title, title, `<p>${body ?? ''}</p>`, `${title}${body ? ' — ' + body : ''}`);
 

@@ -7,12 +7,15 @@ import { auth, signAccess, signRefresh, verifyRefresh, me, hasReports } from '..
 import { seedItRoles } from '../itRoles.js';
 import { DEFAULT_RULES } from '../approvals.js';
 import { DEFAULT_LEAVE_TYPES } from './leave.js';
-import { randomInt, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { passwordResetMail } from '../mailer.js';
 
 export const router = Router();
 
 const limiter = rateLimit({ windowMs: 15 * 60_000, limit: 50, standardHeaders: true, legacyHeaders: false });
 const captchas = new Map<string, { answer: number; expires: number }>();
+const resetLimiter = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false });
+const hashResetToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 router.get('/captcha', (_req, res) => {
   const a = randomInt(2, 10), b = randomInt(2, 10), id = randomUUID();
@@ -129,6 +132,37 @@ router.post(
     res.json({ accessToken: signAccess(u) });
   }),
 );
+
+router.post('/forgot-password', resetLimiter, h(async (req, res) => {
+  const parsed = z.object({ email: z.string().email() }).safeParse(req.body);
+  // Always return the same response, including for invalid/non-existent accounts.
+  if (parsed.success) {
+    const email = parsed.data.email.toLowerCase();
+    const u = await prisma.user.findUnique({ where: { email } });
+    if (u && u.status === 'ACTIVE') {
+      await prisma.passwordResetToken.deleteMany({ where: { userId: u.id, usedAt: null } });
+      const token = randomBytes(32).toString('hex');
+      await prisma.passwordResetToken.create({ data: { userId: u.id, tokenHash: hashResetToken(token), expiresAt: new Date(Date.now() + 30 * 60_000) } });
+      const appUrl = process.env.APP_URL || process.env.FRONTEND_URL || 'http://localhost:5173';
+      try { await passwordResetMail(email, `${appUrl.replace(/\/$/, '')}/?resetToken=${token}`); } catch (e) { console.error('[auth] password reset email failed:', e); }
+    }
+  }
+  res.json({ ok: true, message: 'If an active account exists for that email, a password reset link has been sent.' });
+}));
+
+router.post('/reset-password', resetLimiter, h(async (req, res) => {
+  const b = z.object({ token: z.string().length(64), newPassword: strongPassword }).safeParse(req.body);
+  if (!b.success) throw bad(b.success ? '' : b.error.issues[0].message);
+  const row = await prisma.passwordResetToken.findUnique({ where: { tokenHash: hashResetToken(b.data.token) } });
+  if (!row || row.usedAt || row.expiresAt <= new Date()) throw new HttpError(400, 'This password reset link is invalid or expired.');
+  await prisma.$transaction([
+    prisma.user.update({ where: { id: row.userId }, data: { passwordHash: await bcrypt.hash(b.data.newPassword, 12), mustChangePassword: false, failedLogins: 0, lockedUntil: null } }),
+    prisma.passwordResetToken.update({ where: { id: row.id }, data: { usedAt: new Date() } }),
+    prisma.passwordResetToken.deleteMany({ where: { userId: row.userId, id: { not: row.id } } }),
+  ]);
+  await audit({ userId: row.userId }, 'PASSWORD_RESET', 'User', row.userId);
+  res.json({ ok: true });
+}));
 
 router.get('/me', auth, h(async (req, res) => res.json(await profile(me(req).userId))));
 

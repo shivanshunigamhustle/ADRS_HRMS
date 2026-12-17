@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   LayoutDashboard, Sun, Clock, Plane, ListChecks, PencilLine, Table2, IndianRupee, Wallet, UserRound, Star, Laptop, DoorOpen, CheckCheck, Users, UsersRound, UserPlus,
   CalendarCheck, CalendarDays, Building2, Eye, Trophy, Boxes, LogOut, ShieldCheck, Network, GitBranch, SlidersHorizontal, ScrollText, HeartPulse, Contact, FileText, Megaphone,
-  LifeBuoy, BarChart3, Bell as BellIcon, Menu, Briefcase, Circle, ChevronDown, FolderKanban, Award, Gift, Search, Settings2, Mail, LockKeyhole, RefreshCw, LogIn, type LucideIcon,
+  LifeBuoy, BarChart3, Bell as BellIcon, Menu, Briefcase, Circle, ChevronDown, FolderKanban, Award, Gift, Search, Settings2, Mail, LockKeyhole, RefreshCw, LogIn, EyeOff, type LucideIcon,
 } from 'lucide-react';
 import { Navigate, NavLink, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, type User } from './auth';
@@ -236,6 +236,11 @@ function Login() {
   const [captchaAnswer, setCaptchaAnswer] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [screen, setScreen] = useState<'login' | 'forgot' | 'reset'>(() => new URLSearchParams(window.location.search).has('resetToken') ? 'reset' : 'login');
+  const [resetToken] = useState(() => new URLSearchParams(window.location.search).get('resetToken') || '');
+  const [notice, setNotice] = useState('');
+  const [showPw, setShowPw] = useState(false);
+  const [showPw2, setShowPw2] = useState(false);
   const first = !!status.data?.needsSetup;
   const loadCaptcha = async () => { setCaptcha(await api.get<{ id: string; question: string }>('/auth/captcha')); setCaptchaAnswer(''); };
   useEffect(() => { if (!first && !status.loading && !status.error) loadCaptcha().catch(() => undefined); }, [first, status.loading, status.error]);
@@ -245,6 +250,20 @@ function Login() {
       if (first) { if (pw !== pw2) throw new Error('Passwords do not match'); await setup(company, email, pw); }
       else { if (!captcha) throw new Error('CAPTCHA is loading. Please retry.'); await login(email, pw, captcha.id, captchaAnswer); }
     } catch (x: any) { setErr(x.message); if (!first) loadCaptcha().catch(() => undefined); } finally { setBusy(false); }
+  };
+  const forgot = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr(''); setNotice('');
+    try { const r = await api.post<{ message: string }>('/auth/forgot-password', { email }); setNotice(r.message); }
+    catch (x: any) { setErr(x.message); } finally { setBusy(false); }
+  };
+  const reset = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try {
+      if (pw !== pw2) throw new Error('Passwords do not match');
+      await api.post('/auth/reset-password', { token: resetToken, newPassword: pw });
+      window.history.replaceState({}, '', window.location.pathname);
+      setScreen('login'); setPw(''); setPw2(''); setNotice('Password reset successfully. You can now sign in.');
+    } catch (x: any) { setErr(x.message); } finally { setBusy(false); }
   };
   const feats = [[ShieldCheck, 'Role-based access with full audit trail'], [CheckCheck, 'Multi-level approvals with SLA escalation'], [IndianRupee, 'Payroll with PF, ESI, PT and TDS'], [Building2, 'Client portal for deployed resources']] as const;
   return (
@@ -266,14 +285,28 @@ function Login() {
       </div>
       <div className="login-form">
         {status.loading ? <Loading /> : status.error ? <div className="alert bad">Cannot reach the server. Is the API running on port 4000? <button className="btn" type="button" style={{ marginLeft: 8 }} onClick={status.reload}>Retry</button><div className="muted" style={{ marginTop: 6, fontSize: 12 }}>{status.error}</div></div> : (
-          <form className="login-card" onSubmit={submit}>
+          screen === 'forgot' ? <form className="login-card" onSubmit={forgot}>
+            <div className="login-heading"><h1>Forgot password?</h1><p className="muted">Enter your work email and we’ll send a reset link if the account is active.</p><div className="card-rule" /></div>
+            <label className="field login-field"><span><Mail size={17} /> Email</span><div className="login-input-wrap"><Mail size={18} /><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus /></div></label>
+            {notice && <div className="alert ok" role="status">{notice}</div>}{err && <div className="alert bad" role="alert">{err}</div>}
+            <Btn kind="primary" type="submit" busy={busy}>Send reset link</Btn>
+            <button className="link" type="button" onClick={() => { setScreen('login'); setNotice(''); setErr(''); }}>← Back to sign in</button>
+          </form> : screen === 'reset' ? <form className="login-card" onSubmit={reset}>
+            <div className="login-heading"><h1>Reset password</h1><p className="muted">Choose a new password for your ADRS HRMS account.</p><div className="card-rule" /></div>
+            <label className="field login-field"><span><LockKeyhole size={17} /> New password</span><div className="login-input-wrap"><LockKeyhole size={18} /><input className="input" type={showPw ? 'text' : 'password'} autoComplete="new-password" required value={pw} onChange={(e) => setPw(e.target.value)} autoFocus /><button className="password-toggle" type="button" aria-label={showPw ? 'Hide password' : 'Show password'} onClick={() => setShowPw(!showPw)}>{showPw ? <EyeOff size={18} /> : <Eye size={18} />}</button></div><small className="muted">Min 8 characters with upper-case, lower-case, a digit and a special character.</small></label>
+            <label className="field login-field"><span>Confirm password</span><div className="login-input-wrap"><input className="input" type={showPw2 ? 'text' : 'password'} autoComplete="new-password" required value={pw2} onChange={(e) => setPw2(e.target.value)} /><button className="password-toggle" type="button" aria-label={showPw2 ? 'Hide password' : 'Show password'} onClick={() => setShowPw2(!showPw2)}>{showPw2 ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></label>
+            {err && <div className="alert bad" role="alert">{err}</div>}
+            <Btn kind="primary" type="submit" busy={busy}>Reset password</Btn>
+          </form> : <form className="login-card" onSubmit={submit}>
             <div className="login-heading"><h1>{first ? 'Set up ADRS HRMS' : 'Sign in'}</h1><p className="muted">{first ? 'Create the first Super Admin account. This screen appears only once.' : 'Use your ADRS work account.'}</p><div className="card-rule" /></div>
             {first && <label className="field"><span>Company name</span><input className="input" required value={company} onChange={(e) => setCompany(e.target.value)} autoFocus /></label>}
             <label className="field login-field"><span><Mail size={17} /> Email</span><div className="login-input-wrap"><Mail size={18} /><input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} autoFocus={!first} /></div></label>
-            <label className="field login-field"><span><LockKeyhole size={17} /> Password</span><div className="login-input-wrap"><LockKeyhole size={18} /><input className="input" type="password" autoComplete={first ? 'new-password' : 'current-password'} required value={pw} onChange={(e) => setPw(e.target.value)} /></div>
+            <label className="field login-field"><span><LockKeyhole size={17} /> Password</span><div className="login-input-wrap"><LockKeyhole size={18} /><input className="input" type={showPw ? 'text' : 'password'} autoComplete={first ? 'new-password' : 'current-password'} required value={pw} onChange={(e) => setPw(e.target.value)} /><button className="password-toggle" type="button" aria-label={showPw ? 'Hide password' : 'Show password'} onClick={() => setShowPw(!showPw)}>{showPw ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
               {first && <small className="muted">Min 8 characters with upper-case, lower-case, a digit and a special character.</small>}</label>
             {!first && captcha && <div className="captcha-row"><label className="field login-field"><span><span className="captcha-label">CAPTCHA: {captcha.question}</span></span><input className="input" inputMode="numeric" pattern="[0-9]*" required value={captchaAnswer} onChange={(e) => setCaptchaAnswer(e.target.value)} /></label><button className="link captcha-refresh" type="button" onClick={loadCaptcha}><RefreshCw size={19} /> Get a new CAPTCHA</button></div>}
-            {first && <label className="field"><span>Confirm password</span><input className="input" type="password" autoComplete="new-password" required value={pw2} onChange={(e) => setPw2(e.target.value)} /></label>}
+            {first && <label className="field"><span>Confirm password</span><div className="login-input-wrap"><input className="input" type={showPw2 ? 'text' : 'password'} autoComplete="new-password" required value={pw2} onChange={(e) => setPw2(e.target.value)} /><button className="password-toggle" type="button" aria-label={showPw2 ? 'Hide password' : 'Show password'} onClick={() => setShowPw2(!showPw2)}>{showPw2 ? <EyeOff size={18} /> : <Eye size={18} />}</button></div></label>}
+            {!first && <button className="link" type="button" onClick={() => { setScreen('forgot'); setErr(''); setNotice(''); }}>Forgot password?</button>}
+            {notice && <div className="alert ok" role="status">{notice}</div>}
             {err && <div className="alert bad" role="alert">{err}</div>}
             <Btn kind="primary" type="submit" busy={busy}>{!first && <LogIn size={19} />} {first ? 'Create admin & continue' : 'Sign in'}</Btn>
           </form>

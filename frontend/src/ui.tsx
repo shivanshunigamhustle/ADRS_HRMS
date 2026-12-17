@@ -1,4 +1,4 @@
-import { Calendar, Inbox, X } from 'lucide-react';
+import { Calendar, Eye, EyeOff, Inbox, X } from 'lucide-react';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -221,6 +221,7 @@ export function FormModal({ title, fields, initial = {}, submitLabel = 'Save', o
   const [v, setV] = useState<Record<string, any>>(() => { const o: Record<string, any> = {}; fields.forEach((f) => (o[f.name] = initial[f.name] ?? (f.type === 'checkbox' ? false : ''))); return o; });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [visible, setVisible] = useState<Record<string, boolean>>({});
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr('');
@@ -252,6 +253,8 @@ export function FormModal({ title, fields, initial = {}, submitLabel = 'Save', o
               <><input type="checkbox" checked={!!v[f.name]} onChange={(e) => setV({ ...v, [f.name]: e.target.checked })} /><span>{f.label}</span></>
             ) : f.type === 'date' ? (
               <DateInput value={v[f.name]} required={f.required} onChange={(iso) => setV({ ...v, [f.name]: iso })} />
+            ) : f.type === 'password' ? (
+              <div className="password-field"><input className="input" type={visible[f.name] ? 'text' : 'password'} step={f.step} value={v[f.name]} required={f.required} placeholder={f.placeholder} onChange={(e) => setV({ ...v, [f.name]: e.target.value })} /><button className="password-toggle" type="button" aria-label={visible[f.name] ? 'Hide password' : 'Show password'} onClick={() => setVisible({ ...visible, [f.name]: !visible[f.name] })}>{visible[f.name] ? <EyeOff size={18} /> : <Eye size={18} />}</button></div>
             ) : (
               <input className="input" type={f.type ?? 'text'} step={f.step} value={v[f.name]} required={f.required} placeholder={f.placeholder} onChange={(e) => setV({ ...v, [f.name]: e.target.value })} />
             )}
