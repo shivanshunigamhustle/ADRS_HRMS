@@ -63,12 +63,12 @@ const ROUTES: RouteDef[] = [
   { path: '/attendance-admin', label: 'Attendance admin', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC', 'PAYROLL_EXEC'), el: <Hr.AttendanceAdmin /> },
   { path: '/leave-admin', label: 'Leave', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'), el: <Hr.LeaveAdmin /> },
   { path: '/payroll', label: 'Payroll', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'PAYROLL_EXEC', 'FINANCE'), el: <Hr.Payroll /> },
-  { path: '/clients', label: 'Clients & resources', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD', 'HR_EXEC', 'FINANCE', 'RECRUITER', 'PAYROLL_EXEC'), el: <Hr.Clients /> },
-  { path: '/oversight', label: 'Work-log oversight', group: 'HR', show: any(inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'), (u) => u.isApprover), el: <Hr.Oversight /> },
+  { path: '/clients', label: 'Clients & resources', group: 'Operations', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD', 'HR_EXEC', 'FINANCE', 'RECRUITER', 'PAYROLL_EXEC'), el: <Hr.Clients /> },
+  { path: '/oversight', label: 'Work-log oversight', group: 'Operations', show: any(inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'), (u) => u.isApprover), el: <Hr.Oversight /> },
   { path: '/hr-performance', label: 'Performance (all)', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'), el: <Hr.PerformanceAll /> },
-  { path: '/asset-register', label: 'Asset register', group: 'HR', show: inRoles('SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC', 'IT_ADMIN', 'ADMIN_VIEWER'), el: <Hr.AssetRegister /> },
+  { path: '/asset-register', label: 'Asset register', group: 'Operations', show: inRoles('SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC', 'IT_ADMIN', 'ADMIN_VIEWER'), el: <Hr.AssetRegister /> },
   { path: '/exits', label: 'Exit & F&F', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC', 'PAYROLL_EXEC', 'IT_ADMIN', 'FINANCE'), el: <Hr.Exits /> },
-  { path: '/project-overview', label: 'Project oversight', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'), el: <It.Projects /> },
+  { path: '/project-overview', label: 'Project oversight', group: 'Operations', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'), el: <It.Projects /> },
   // admin
   { path: '/users', label: 'Users & roles', group: 'Admin', show: inRoles('SUPER_ADMIN', 'IT_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD'), el: <Ad.Users /> },
   { path: '/org', label: 'Organisation setup', group: 'Admin', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD'), el: <Ad.Org /> },
@@ -87,7 +87,7 @@ const ROUTES: RouteDef[] = [
   { path: '/directory', label: 'Directory', group: 'Company', show: (u) => u.panel !== 'client', el: <Sh.Directory /> },
   { path: '/announcements', label: 'Announcements', group: 'Company', show: () => true, el: <Sh.Announcements /> },
   { path: '/tickets', label: 'Helpdesk', group: 'Company', show: () => true, el: <Sh.Tickets /> },
-  { path: '/reports', label: 'Reports', group: 'HR', show: (u) => u.panel === 'admin' || u.panel === 'hr', el: <Sh.Reports /> },
+  { path: '/reports', label: 'Reports', group: 'Operations', show: (u) => u.panel === 'admin' || u.panel === 'hr', el: <Sh.Reports /> },
 ];
 
 function Layout({ user, children }: { user: User; children: ReactNode }) {
