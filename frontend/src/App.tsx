@@ -19,7 +19,7 @@ const ICON: Record<string, LucideIcon> = {
   '/': LayoutDashboard, '/today': Sun, '/attendance': Clock, '/leave': Plane, '/tasks': ListChecks, '/worklogs': PencilLine, '/timesheets': Table2, '/payslips': IndianRupee, '/claims': Wallet,
   '/profile': UserRound, '/profile-settings': Settings2, '/notifications': BellIcon, '/admin-notifications': BellIcon, '/performance': Star, '/assets': Laptop, '/exit': DoorOpen, '/approvals': CheckCheck, '/team': UsersRound, '/employees': Users, '/teams': Network, '/recruitment': UserPlus,
   '/attendance-admin': CalendarCheck, '/leave-admin': CalendarDays, '/payroll': IndianRupee, '/clients': Building2, '/oversight': Eye, '/hr-performance': Trophy, '/asset-register': Boxes, '/exits': DoorOpen,
-  '/users': ShieldCheck, '/org': Building2, '/approval-matrix': GitBranch, '/settings': SlidersHorizontal, '/audit': ScrollText, '/health': HeartPulse, '/projects': FolderKanban, '/skills': Award, '/referrals': Gift, '/resources': Contact, '/requests': UserPlus,
+  '/users': ShieldCheck, '/org': Building2, '/approval-matrix': GitBranch, '/settings': SlidersHorizontal, '/audit': ScrollText, '/health': HeartPulse, '/projects': FolderKanban, '/project-overview': FolderKanban, '/skills': Award, '/referrals': Gift, '/resources': Contact, '/requests': UserPlus,
   '/client-timesheets': Table2, '/contracts': FileText, '/client-users': Users, '/directory': Contact, '/announcements': Megaphone, '/tickets': LifeBuoy, '/reports': BarChart3,
 };
 
@@ -37,10 +37,10 @@ const ROUTES: RouteDef[] = [
   { path: '/today', label: 'Today', group: 'My Work', show: isEmp, el: <Me.Today /> },
   { path: '/attendance', label: 'Attendance', group: 'My Work', show: isEmp, el: <Me.Attendance /> },
   { path: '/leave', label: 'Leave', group: 'My Work', show: (u) => isEmp(u) && !['SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'].includes(u.role), el: <Me.Leave /> },
-  { path: '/projects', label: 'Projects & sprints', group: 'My Work', show: (u) => u.panel !== 'client', el: <It.Projects /> },
+  { path: '/projects', label: 'Projects & sprints', group: 'My Work', show: (u) => isEmp(u) && u.panel !== 'client' && !['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN'].includes(u.role), el: <It.Projects /> },
   // Managers and HR roles can create/assign tasks even when their account has
   // no employee profile, so keep Tasks visible for those roles too.
-  { path: '/tasks', label: 'Tasks', group: 'My Work', show: (u) => isEmp(u) || ['SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC'].includes(u.role), el: <Me.Tasks /> },
+  { path: '/tasks', label: 'Tasks', group: 'My Work', show: (u) => isEmp(u) && !['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN'].includes(u.role), el: <Me.Tasks /> },
   { path: '/worklogs', label: 'Work logs', group: 'My Work', show: isEmp, el: <Me.WorkLogs /> },
   { path: '/timesheets', label: 'Timesheets', group: 'My Work', show: isEmp, el: <Me.Timesheets /> },
   { path: '/payslips', label: 'Payslips & tax', group: 'My Pay', show: isEmp, el: <Me.Payslips /> },
@@ -68,6 +68,7 @@ const ROUTES: RouteDef[] = [
   { path: '/hr-performance', label: 'Performance (all)', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'), el: <Hr.PerformanceAll /> },
   { path: '/asset-register', label: 'Asset register', group: 'HR', show: inRoles('SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC', 'IT_ADMIN', 'ADMIN_VIEWER'), el: <Hr.AssetRegister /> },
   { path: '/exits', label: 'Exit & F&F', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC', 'PAYROLL_EXEC', 'IT_ADMIN', 'FINANCE'), el: <Hr.Exits /> },
+  { path: '/project-overview', label: 'Project oversight', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'), el: <It.Projects /> },
   // admin
   { path: '/users', label: 'Users & roles', group: 'Admin', show: inRoles('SUPER_ADMIN', 'IT_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD'), el: <Ad.Users /> },
   { path: '/org', label: 'Organisation setup', group: 'Admin', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD'), el: <Ad.Org /> },
