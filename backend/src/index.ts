@@ -31,6 +31,15 @@ app.use(helmet());
 app.use(cors({ origin: (process.env.CORS_ORIGIN || 'http://localhost:5173').split(','), credentials: true }));
 app.use(express.json({ limit: '1mb' }));
 
+// Keep the API root useful when opened directly in a browser. The actual
+// application is served by the frontend on port 5173.
+app.get('/', (_q, res) => res.json({
+  name: 'ADRS HRMS API',
+  status: 'ok',
+  frontend: 'http://localhost:5173',
+  health: '/api/v1/health',
+}));
+
 // Generic audit of every mutating call (who / what / when / from where) — Spec 9 & AD-11
 app.use((req, res, next) => {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();

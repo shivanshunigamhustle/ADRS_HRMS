@@ -34,7 +34,12 @@ async function request<T>(method: string, path: string, body?: unknown, raw = fa
     headers: { ...(isForm || body === undefined ? {} : { 'content-type': 'application/json' }), ...(tokens.access ? { authorization: `Bearer ${tokens.access}` } : {}) },
     body: body === undefined ? undefined : isForm ? (body as FormData) : JSON.stringify(body),
   });
-  let r = await go();
+  let r: Response;
+  try {
+    r = await go();
+  } catch {
+    throw new ApiError(0, 'API server is unavailable. Start the backend on port 4000 and try again.');
+  }
   if (r.status === 401 && !path.startsWith('/auth/login')) {
     if (await refresh()) r = await go();
     else { tokens.set(null, null); onLogout(); }
