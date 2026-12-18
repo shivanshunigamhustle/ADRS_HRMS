@@ -90,6 +90,7 @@ router.post(
       update: { firstIn: now, workMode: b.workMode, status: 'PRESENT' },
       create: { empId, date: d, firstIn: now, workMode: b.workMode },
     });
+    await notifyEmp(empId, 'Check-in recorded', `Your check-in for ${d} was recorded at ${now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}. Work mode: ${b.workMode}.`, '/today');
     res.json(a);
   }),
 );
@@ -106,7 +107,9 @@ router.post(
     const now = new Date();
     await prisma.punch.create({ data: { empId, ts: now, direction: 'OUT', workMode: a.workMode, ip: req.ip, source: 'web' } });
     const hours = Math.round(((+now - +a.firstIn) / 3600000) * 100) / 100;
-    res.json(await prisma.attendanceDay.update({ where: { id: a.id }, data: { lastOut: now, hours } }));
+    const updated = await prisma.attendanceDay.update({ where: { id: a.id }, data: { lastOut: now, hours } });
+    await notifyEmp(empId, 'Check-out recorded', `Your check-out for ${d} was recorded at ${now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}. Total hours: ${hours}.`, '/today');
+    res.json(updated);
   }),
 );
 

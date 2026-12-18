@@ -93,6 +93,7 @@ const LABELS: Record<string, string> = {
   regularisationMonthlyLimit: 'Regularisations per month (before L2 needed)', regularisationWindowDays: 'Regularisation window (days)', worklogBackdateDays: 'Work-log back-date window (days)', worklogMaxHoursPerDay: 'Max logged hours per day', worklogMinDescription: 'Min work-log description length',
   wfhMonthlyLimit: 'WFH days per month', noticePeriodDays: 'Notice period (days)', approvalSlaHours: 'Default approval SLA (hours)', pfWageCeiling: 'PF wage ceiling (₹)', pfCapped: 'Cap PF at ceiling', esiWageLimit: 'ESI wage limit (₹)', esiEmployeePct: 'ESI employee rate', esiEmployerPct: 'ESI employer rate',
   stdDeductionNew: 'Standard deduction — new regime (₹)', stdDeductionOld: 'Standard deduction — old regime (₹)', payslipPasswordProtect: 'Password-protect payslip PDFs (DOB: DDMMYYYY)', companyName: 'Company name', companyAddress: 'Company address',
+  attendanceCheckInTime: 'Common check-in time', attendanceCheckOutTime: 'Common check-out time', attendanceReminderMinutes: 'Attendance reminder lead time (minutes)', attendanceRemindersEnabled: 'Send attendance reminder emails',
 };
 export function Settings() {
   const { user } = useAuth();
@@ -113,7 +114,7 @@ export function Settings() {
             <label key={k} className={`field ${typeof d[k] === 'boolean' ? 'check' : ''}`}>
               {typeof d[k] !== 'boolean' && <span>{LABELS[k]}</span>}
               {typeof d[k] === 'boolean' ? <><input type="checkbox" disabled={!can} checked={!!cur[k]} onChange={(e) => setV({ ...cur, [k]: e.target.checked })} /><span>{LABELS[k]}</span></>
-                : <input className="input" disabled={!can} type={typeof d[k] === 'number' ? 'number' : 'text'} step="any" value={cur[k]} onChange={(e) => setV({ ...cur, [k]: typeof d[k] === 'number' ? Number(e.target.value) : e.target.value })} />}
+                : <input className="input" disabled={!can} type={typeof d[k] === 'number' ? 'number' : /Time$/.test(k) ? 'time' : 'text'} step="any" value={cur[k]} onChange={(e) => setV({ ...cur, [k]: typeof d[k] === 'number' ? Number(e.target.value) : e.target.value })} />}
             </label>
           ))}
           <div className="full"><h3>Professional tax slabs (Madhya Pradesh)</h3><Table rowKey="amount" cols={[{ key: 'upTo', label: 'Monthly gross up to (₹)', render: (r: any) => r.upTo ?? 'above' }, { key: 'amount', label: 'PT per month (₹)' }]} rows={d.ptSlabsMP} /></div>

@@ -38,7 +38,9 @@ const ROUTES: RouteDef[] = [
   { path: '/attendance', label: 'Attendance', group: 'My Work', show: isEmp, el: <Me.Attendance /> },
   { path: '/leave', label: 'Leave', group: 'My Work', show: (u) => isEmp(u) && !['SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'].includes(u.role), el: <Me.Leave /> },
   { path: '/projects', label: 'Projects & sprints', group: 'My Work', show: (u) => u.panel !== 'client', el: <It.Projects /> },
-  { path: '/tasks', label: 'Tasks', group: 'My Work', show: isEmp, el: <Me.Tasks /> },
+  // Managers and HR roles can create/assign tasks even when their account has
+  // no employee profile, so keep Tasks visible for those roles too.
+  { path: '/tasks', label: 'Tasks', group: 'My Work', show: (u) => isEmp(u) || ['SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC'].includes(u.role), el: <Me.Tasks /> },
   { path: '/worklogs', label: 'Work logs', group: 'My Work', show: isEmp, el: <Me.WorkLogs /> },
   { path: '/timesheets', label: 'Timesheets', group: 'My Work', show: isEmp, el: <Me.Timesheets /> },
   { path: '/payslips', label: 'Payslips & tax', group: 'My Pay', show: isEmp, el: <Me.Payslips /> },

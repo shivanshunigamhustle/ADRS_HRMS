@@ -43,12 +43,39 @@ async function dailyReminders() {
   void notifyUser;
 }
 
+function indiaTime() {
+  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
+  return `${parts.find((p) => p.type === 'hour')?.value}:${parts.find((p) => p.type === 'minute')?.value}`;
+}
+
+async function attendanceScheduleReminders() {
+  const s = await settings();
+  if (s.attendanceRemindersEnabled === false) return;
+  const lead = Number(s.attendanceReminderMinutes ?? 5);
+  const checkIn = String(s.attendanceCheckInTime ?? '09:45');
+  const checkOut = String(s.attendanceCheckOutTime ?? '17:45');
+  const toMinutes = (v: string) => { const [h, m] = v.split(':').map(Number); return h * 60 + m; };
+  const now = toMinutes(indiaTime());
+  const reminder = (target: string) => { const m = toMinutes(target) - lead; return `${String(Math.floor((m + 1440) % 1440 / 60)).padStart(2, '0')}:${String((m + 1440) % 60).padStart(2, '0')}`; };
+  const current = indiaTime();
+  const t = today();
+  if (s.weeklyOffs.includes(dow(t)) || (await holidaySet(t, t)).size) return;
+  const emps = await prisma.employee.findMany({ where: { status: 'ACTIVE' }, select: { id: true } });
+  const rows = await prisma.attendanceDay.findMany({ where: { date: t } });
+  const byEmp = new Map(rows.map((r) => [r.empId, r]));
+  const onLeave = new Set((await prisma.leaveRequest.findMany({ where: { status: 'APPROVED', fromDate: { lte: t }, toDate: { gte: t } } })).map((l) => l.empId));
+  if (current === reminder(checkIn)) for (const e of emps) if (!byEmp.get(e.id)?.firstIn && !onLeave.has(e.id)) await notifyEmp(e.id, 'Check-in reminder', `Please check in at ${checkIn} (reminder sent ${lead} minutes early).`, '/today');
+  if (current === reminder(checkOut)) for (const e of emps) if (byEmp.get(e.id)?.firstIn && !byEmp.get(e.id)?.lastOut) await notifyEmp(e.id, 'Check-out reminder', `Please check out at ${checkOut} (reminder sent ${lead} minutes early).`, '/today');
+  void now;
+}
+
 export async function runJobs() {
   try {
     const esc = await runEscalations();
     const auto = await autoApproveTimesheets();
     const exits = await closeDueExits();
     await dailyReminders();
+    await attendanceScheduleReminders();
     if (esc || auto || exits) console.log(`[jobs] escalated=${esc} autoApprovedTimesheets=${auto} exitsClosed=${exits}`);
   } catch (e) {
     console.error('[jobs] failed', e);
@@ -56,5 +83,5 @@ export async function runJobs() {
 }
 export const startJobs = () => {
   setTimeout(runJobs, 5_000);
-  return setInterval(runJobs, 15 * 60_000);
+  return setInterval(runJobs, 60_000);
 };

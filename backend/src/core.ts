@@ -84,6 +84,10 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
   stdDeductionOld: 50000,
   payslipPasswordProtect: false,
   noCheckinReminderTime: '10:30',
+  attendanceCheckInTime: '09:45',
+  attendanceCheckOutTime: '17:45',
+  attendanceReminderMinutes: 5,
+  attendanceRemindersEnabled: true,
   companyName: 'ADRS',
   companyAddress: 'Bhopal, Madhya Pradesh, India',
   ptSlabsMP: [
@@ -212,6 +216,15 @@ export async function audit(
 // ---------- notifications (in-app; e-mail/SMS are logged stubs) ----------
 export async function notifyUser(userId: string | null | undefined, title: string, body?: string, link?: string) {
   if (!userId) return;
+  // Attendance actions can be retried by the browser/proxy. Do not create or
+  // e-mail the same notification twice when the identical event was already
+  // delivered moments ago.
+  const duplicateSince = new Date(Date.now() - 10 * 60_000);
+  const duplicate = await prisma.notification.findFirst({
+    where: { userId, title, body: body ?? null, createdAt: { gte: duplicateSince } },
+    select: { id: true },
+  });
+  if (duplicate) return;
   await prisma.notification.create({ data: { userId, title, body, link } });
   if (emailConfigured() && process.env.NODE_ENV !== 'test') {
     const u = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });

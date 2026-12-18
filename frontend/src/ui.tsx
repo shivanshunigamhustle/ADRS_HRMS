@@ -41,7 +41,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<{ id: number; msg: string; kind: string }[]>([]);
   const push = useCallback((msg: string, kind: 'ok' | 'err' = 'ok') => {
     const id = Date.now() + Math.random();
-    setItems((x) => [...x, { id, msg, kind }]);
+    // Never render an empty toast when an API error has no message.
+    setItems((x) => [...x, { id, msg: String(msg || 'Something went wrong'), kind }]);
     setTimeout(() => setItems((x) => x.filter((i) => i.id !== id)), kind === 'err' ? 6000 : 3500);
   }, []);
   return (
