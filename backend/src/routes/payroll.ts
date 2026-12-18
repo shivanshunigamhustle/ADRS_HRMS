@@ -43,7 +43,10 @@ router.get(
   requireRoles(...SALARY_VIEW),
   h(async (_q, res) => {
     const emps = await prisma.employee.findMany({ where: { status: { not: 'EXITED' } }, orderBy: { empCode: 'asc' }, include: { department: true } });
-    const sts = await prisma.salaryStructure.findMany({ orderBy: { effectiveFrom: 'desc' } });
+    // A revision can be entered with the same effective date as an earlier
+    // correction. Pick the newest row for that date so the current structure
+    // reflects the latest saved revision; the full history remains available.
+    const sts = await prisma.salaryStructure.findMany({ orderBy: [{ effectiveFrom: 'desc' }, { id: 'desc' }] });
     res.json(emps.map((e) => ({ empId: e.id, empCode: e.empCode, name: e.name, department: e.department?.name, structure: sts.find((s) => s.empId === e.id) ?? null })));
   }),
 );
@@ -53,7 +56,7 @@ router.get(
     const u = me(req);
     const id = req.params.empId === 'me' ? meEmp(req) : req.params.empId;
     if (id !== u.empId && !SALARY_VIEW.includes(u.role)) throw forbidden();
-    const rows = await prisma.salaryStructure.findMany({ where: { empId: id }, orderBy: { effectiveFrom: 'desc' } });
+    const rows = await prisma.salaryStructure.findMany({ where: { empId: id }, orderBy: [{ effectiveFrom: 'desc' }, { id: 'desc' }] });
     const cfg = (await settings()) as any;
     if (id !== u.empId) await audit(u, 'SALARY_VIEW', 'SalaryStructure', id);
     res.json(rows.map((r) => ({ ...r, breakup: breakup(r, cfg) })));
@@ -74,6 +77,19 @@ router.put(
     await prisma.lifecycleEvent.create({ data: { empId: req.params.empId, type: prev ? 'INCREMENT' : 'JOINED', detail: `CTC ${prev?.ctc ?? 0} → ${b.ctc}`, effective: b.effectiveFrom } });
     await audit(me(req), 'SALARY_REVISION', 'SalaryStructure', req.params.empId, prev, row);
     res.json({ ...row, breakup: breakup(row, cfg) });
+  }),
+);
+router.delete(
+  '/payroll/structures/:id',
+  requireRoles('SUPER_ADMIN', 'HR_HEAD'),
+  h(async (req, res) => {
+    const row = await prisma.salaryStructure.findUnique({ where: { id: req.params.id } });
+    if (!row) throw notFound('Salary revision not found');
+    const payslips = await prisma.payslip.count({ where: { empId: row.empId } });
+    if (payslips > 0) throw bad('This salary history cannot be deleted because payroll records already exist for this employee');
+    await prisma.salaryStructure.delete({ where: { id: row.id } });
+    await audit(me(req), 'SALARY_REVISION_DELETE', 'SalaryStructure', row.id, row, undefined);
+    res.json({ ok: true });
   }),
 );
 
@@ -150,7 +166,7 @@ router.get(
     const { from, to } = monthRange(month);
     const [emps, structs, cfg] = await Promise.all([
       prisma.employee.findMany({ where: { status: { not: 'EXITED' }, doj: { lte: to }, OR: [{ exitDate: null }, { exitDate: { gte: from } }] }, orderBy: { empCode: 'asc' } }),
-      prisma.salaryStructure.findMany({ where: { effectiveFrom: { lte: to } }, orderBy: { effectiveFrom: 'desc' } }),
+      prisma.salaryStructure.findMany({ where: { effectiveFrom: { lte: to } }, orderBy: [{ effectiveFrom: 'desc' }, { id: 'desc' }] }),
       settings(),
     ]);
     const statusMap = await monthStatusesBulk(emps.map((e) => e.id), month);
@@ -223,7 +239,7 @@ router.post(
     const cfg = (await settings()) as any;
     const emps = await prisma.employee.findMany({ where: { doj: { lte: to }, OR: [{ exitDate: null }, { exitDate: { gte: from } }] } });
     const statuses = await monthStatusesBulk(emps.map((e) => e.id), period);
-    const structs = await prisma.salaryStructure.findMany({ where: { effectiveFrom: { lte: to } }, orderBy: { effectiveFrom: 'desc' } });
+    const structs = await prisma.salaryStructure.findMany({ where: { effectiveFrom: { lte: to } }, orderBy: [{ effectiveFrom: 'desc' }, { id: 'desc' }] });
     const inputs = await prisma.payrollInput.findMany({ where: { period } });
     const loans = await prisma.loan.findMany({ where: { status: 'ACTIVE', startPeriod: { lte: period } } });
     const reimbs = await prisma.reimbursement.findMany({ where: { status: 'APPROVED' } });

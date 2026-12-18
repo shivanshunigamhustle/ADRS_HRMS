@@ -328,9 +328,11 @@ function Structures() {
 }
 function StructHistory({ emp, onClose }: { emp: any; onClose: () => void }) {
   const s = useLoad(() => api.get<any[]>(`/payroll/structures/${emp.empId}`), []);
+  const { user } = useAuth();
+  const canDelete = ['SUPER_ADMIN', 'HR_HEAD'].includes(user!.role);
   return (
     <Modal title={`Revision history — ${emp.name}`} onClose={onClose} wide>
-      <Async state={s} empty="No structure yet.">{(rows) => <Table rowKey="id" cols={[{ key: 'effectiveFrom', label: 'Effective', render: (r: any) => fmtDate(r.effectiveFrom) }, { key: 'ctc', label: 'CTC', render: (r: any) => inr(r.ctc) }, { key: 'gross', label: 'Monthly gross', render: (r: any) => inr(r.breakup.gross) }, { key: 'basic', label: 'Basic', render: (r: any) => inr(r.breakup.basic) }, { key: 'hra', label: 'HRA', render: (r: any) => inr(r.breakup.hra) }, { key: 'special', label: 'Special', render: (r: any) => inr(r.breakup.special) }]} rows={rows} />}</Async>
+      <Async state={s} empty="No structure yet.">{(rows) => <Table rowKey="id" cols={[{ key: 'effectiveFrom', label: 'Effective', render: (r: any) => fmtDate(r.effectiveFrom) }, { key: 'ctc', label: 'CTC', render: (r: any) => inr(r.ctc) }, { key: 'gross', label: 'Monthly gross', render: (r: any) => inr(r.breakup.gross) }, { key: 'basic', label: 'Basic', render: (r: any) => inr(r.breakup.basic) }, { key: 'hra', label: 'HRA', render: (r: any) => inr(r.breakup.hra) }, { key: 'special', label: 'Special', render: (r: any) => inr(r.breakup.special) }, ...(canDelete ? [{ key: 'delete', label: '', render: (r: any) => <Btn className="sm" kind="danger" onClick={() => { if (confirm('Delete this salary history revision? This cannot be undone.')) api.del(`/payroll/structures/${r.id}`).then(() => s.reload()).catch((e: any) => alert(e.message)); }}>Delete</Btn> }] : [])]} rows={rows} />}</Async>
     </Modal>
   );
 }
