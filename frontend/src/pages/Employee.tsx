@@ -74,12 +74,14 @@ export function Today() {
 
 function LogForm({ date, onClose, onDone, initial, id }: { date: string; onClose: () => void; onDone: () => void; initial?: any; id?: string }) {
   const tasks = useLoad(() => api.get<any[]>('/tasks?scope=mine'), []);
-  const open = (tasks.data ?? []).filter((t) => !['COMPLETED', 'CANCELLED'].includes(t.status));
+  // Completed tasks can still have work logged against them (especially for
+  // back-dated entries). Only cancelled tasks are no longer valid choices.
+  const availableTasks = (tasks.data ?? []).filter((t) => t.status !== 'CANCELLED');
   return (
     <FormModal title={id ? 'Edit work log' : `Work log — ${fmtDate(date)}`} submitLabel="Save entry" initial={{ activity: 'TASK', billable: false, ...initial }} onClose={onClose}
       fields={[
         { name: 'activity', label: 'Type', type: 'select', required: true, options: ['TASK', 'MEETING', 'TRAINING', 'SUPPORT', 'ADMIN', 'LEARNING', 'BENCH', 'TRAVEL'].map((x) => ({ value: x, label: title(x) })) },
-        { name: 'taskId', label: 'Task (for type Task)', type: 'select', options: open.map((t) => ({ value: t.id, label: t.title })) },
+        { name: 'taskId', label: 'Task (for type Task)', type: 'select', options: availableTasks.map((t) => ({ value: t.id, label: `${t.title}${t.status === 'COMPLETED' ? ' (completed)' : ''}` })) },
         { name: 'hours', label: 'Hours', type: 'number', step: '0.25', required: true },
         { name: 'progress', label: 'Task progress %', type: 'number' },
         { name: 'description', label: 'Work done', type: 'textarea', required: true },
