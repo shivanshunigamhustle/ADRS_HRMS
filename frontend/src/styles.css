@@ -281,7 +281,7 @@ textarea.input { resize: vertical; }
     height: auto;
     margin: 0;
   }
-  .login-logo-image { content: url('/adrs-logo-reference.png'); }
+  .login-logo-image { content: url('/logo-dark.webp'); }
   .mobile-login-brand { display: none !important; }
   .login-hero { min-height: 0; padding: 24px 18px; align-items: center; }
 }

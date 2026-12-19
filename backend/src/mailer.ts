@@ -59,6 +59,9 @@ const logoPath = [
   path.resolve(process.cwd(), 'assets/adrs-logo.webp'),
 ].find((p) => fs.existsSync(p));
 const logoFilename = logoPath?.toLowerCase().endsWith('.png') ? 'adrs-logo.png' : 'adrs-logo.webp';
+// Brevo renders an inline image when cid: exactly matches the attachment name.
+// Keep the same CID for SMTP and Brevo so both delivery paths show the logo.
+const logoCid = logoFilename;
 const websiteUrl = (link?: string) => {
   const base = (process.env.FRONTEND_URL || process.env.APP_URL || 'https://adrs-hrms-frontend.onrender.com').trim().replace(/\/+$/, '');
   if (!link) return base;
@@ -66,7 +69,7 @@ const websiteUrl = (link?: string) => {
 };
 const wrap = (title: string, bodyHtml: string) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" /></head><body style="margin:0;background:#f4f6fb;font-family:Segoe UI,Arial,sans-serif;color:#1b2237;font-size:14px;line-height:1.45">
 <div style="max-width:520px;margin:12px auto;background:#fff;border:1px solid #e3e7f0;border-radius:10px;overflow:hidden;font-size:14px">
-<div style="background:#2f5bea;padding:12px 16px;text-align:center"><img src="cid:adrs-logo" alt="ADRS Innovation &amp; Tech" style="display:inline-block;width:160px;max-width:70%;height:auto;max-height:58px;object-fit:contain;object-position:center" /></div>
+<div style="background:#2f5bea;padding:12px 16px;text-align:center"><img src="cid:${logoCid}" alt="ADRS Innovation &amp; Tech" style="display:inline-block;width:160px;max-width:70%;height:auto;max-height:58px;object-fit:contain;object-position:center" /></div>
 <div style="padding:18px 20px;font-size:14px"><h2 style="margin:0 0 9px;font-size:18px;line-height:1.25">${title}</h2>${bodyHtml}</div>
 <div style="padding:10px 16px;background:#f8f9fc;color:#667089;font-size:11px;text-align:center">This is an automated message. If you did not expect it, contact your administrator.<br/><a href="${websiteUrl()}" style="display:inline-block;margin-top:5px;color:#1558c9;font-weight:700;word-break:break-all">Open ADRS HRMS website</a></div></div></body></html>`;
 
@@ -92,8 +95,9 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
   const frontendUrl = process.env.FRONTEND_URL?.trim();
   const logoUrl = process.env.BREVO_LOGO_URL?.trim()
     || (frontendUrl ? new URL('/adrs-logo-reference.png', frontendUrl).toString() : new URL('/api/v1/mail-logo.png', publicAppUrl).toString());
-  const inlineHtml = logoUrl ? html.replaceAll('cid:adrs-logo', logoUrl) : html;
+  const inlineHtml = logoPath ? html : html.replaceAll(`cid:${logoCid}`, logoUrl);
   const payload: any = { sender: { email: fromEmail, name: fromName }, replyTo: { email: replyTo }, to: [{ email: to }], subject, htmlContent: inlineHtml, textContent: text };
+  if (logoPath) payload.attachment = [{ name: logoFilename, content: fs.readFileSync(logoPath).toString('base64') }];
     try {
       const response = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY!, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(payload) });
       if (!response.ok) { const detail = await response.text(); throw new Error(`Brevo API ${response.status}: ${detail.slice(0, 240)}`); }
@@ -108,7 +112,7 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
   try {
     await getTransport().sendMail({
       from: c.from || c.user, to, subject, text, html: htmlOverride ?? wrap(title, bodyHtml),
-      ...(logoPath ? { attachments: [{ filename: logoFilename, path: logoPath, cid: 'adrs-logo' }] } : {}),
+      ...(logoPath ? { attachments: [{ filename: logoFilename, path: logoPath, cid: logoCid }] } : {}),
     });
     lastMailError = '';
     return true;
@@ -120,7 +124,7 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
 
 const credentialsHtml = (to: string, role: string, tempPassword: string, appUrl: string) => `<!doctype html><html><body style="margin:0;background:#f4f8ff;font-family:Segoe UI,Arial,sans-serif;color:#17213d;padding:24px 10px">
 <div style="max-width:520px;width:100%;margin:0 auto;background:#fff;border:1px solid #d8e3f5;border-radius:20px;overflow:hidden;box-shadow:0 12px 32px rgba(30,83,170,.14)">
-<div style="background:linear-gradient(145deg,#2f76ff,#0d42c7);padding:20px 20px 28px;text-align:center"><img src="cid:adrs-logo" alt="ADRS Innovation &amp; Tech" style="display:inline-block;width:220px;max-width:78%;height:auto;max-height:82px;object-fit:contain" /></div>
+<div style="background:linear-gradient(145deg,#2f76ff,#0d42c7);padding:20px 20px 28px;text-align:center"><img src="cid:${logoCid}" alt="ADRS Innovation &amp; Tech" style="display:inline-block;width:220px;max-width:78%;height:auto;max-height:82px;object-fit:contain" /></div>
 <div style="margin-top:-1px;background:#fff;border-radius:22px 22px 0 0;padding:30px 28px 26px;text-align:center"><div style="font-size:34px;line-height:1;margin:-52px auto 14px;width:64px;height:64px;padding-top:13px;box-sizing:border-box;border-radius:50%;background:#e8f2ff;color:#1764dc">✓</div>
 <h1 style="margin:0;font-size:27px;line-height:1.15;color:#101b3c">Your account is ready</h1><div style="width:54px;height:4px;border-radius:8px;background:#2676ef;margin:12px auto 18px"></div>
 <p style="margin:0 auto 20px;font-size:15px;line-height:1.4;color:#526181">An ADRS HRMS account has been created for you<br/>with the role <b style="color:#17213d">${role.replace(/_/g, ' ')}</b>.</p>
@@ -147,9 +151,8 @@ export const passwordResetMail = (to: string, resetUrl: string) =>
     `Reset your ADRS HRMS password using this link (expires in 30 minutes): ${resetUrl}`);
 
 export const notificationMail = (to: string, title: string, body?: string | null, link?: string) => {
-  const actionUrl = websiteUrl(link);
   return sendMail(to, title, title,
-    `<p>${body ?? ''}</p>${link ? `<p style="font-size:12px;color:#667089;word-break:break-all">Attendance page: <a href="${actionUrl}">${actionUrl}</a></p>` : ''}<p style="font-size:12px;color:#667089;word-break:break-all">Website: <a href="${websiteUrl()}">${websiteUrl()}</a></p>`,
-    `${title}${body ? ' — ' + body : ''}${link ? ` Attendance page: ${actionUrl}` : ''} Website: ${websiteUrl()}`);
+    `<p>${body ?? ''}</p><p style="font-size:12px;color:#667089;word-break:break-all">Website: <a href="${websiteUrl()}">${websiteUrl()}</a></p>`,
+    `${title}${body ? ' — ' + body : ''} Website: ${websiteUrl()}`);
 };
 
