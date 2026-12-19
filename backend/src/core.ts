@@ -228,7 +228,7 @@ export async function notifyUser(userId: string | null | undefined, title: strin
   await prisma.notification.create({ data: { userId, title, body, link } });
   if (emailConfigured() && process.env.NODE_ENV !== 'test') {
     const u = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
-    if (u) notificationMail(u.email, title, body).catch((e) => console.error('[notify mail]', e.message)); // fire-and-forget; in-app copy always exists
+    if (u) notificationMail(u.email, title, body, link).catch((e) => console.error('[notify mail]', e.message)); // fire-and-forget; in-app copy always exists
   }
 }
 export async function notifyEmp(empId: string | null | undefined, title: string, body?: string, link?: string) {

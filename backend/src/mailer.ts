@@ -1,6 +1,7 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 export interface SmtpCfg {
   host: string;
@@ -47,7 +48,10 @@ export const verifySmtp = async (c: SmtpCfg) => { await build(c).verify(); };
 
 // Brevo does not accept WEBP inline attachments. Use the PNG logo for both
 // Brevo API and SMTP messages so logo delivery works after deployment too.
+const mailerDir = path.dirname(fileURLToPath(import.meta.url));
 const logoPath = [
+  path.resolve(mailerDir, '../../frontend/public/adrs-logo-reference.png'),
+  path.resolve(mailerDir, '../assets/logo.png'),
   path.resolve(process.cwd(), 'frontend/public/adrs-logo-reference.png'),
   path.resolve(process.cwd(), 'backend/assets/logo.png'),
   path.resolve(process.cwd(), 'assets/logo.png'),
@@ -55,11 +59,16 @@ const logoPath = [
   path.resolve(process.cwd(), 'assets/adrs-logo.webp'),
 ].find((p) => fs.existsSync(p));
 const logoFilename = logoPath?.toLowerCase().endsWith('.png') ? 'adrs-logo.png' : 'adrs-logo.webp';
+const websiteUrl = (link?: string) => {
+  const base = (process.env.FRONTEND_URL || process.env.APP_URL || 'https://adrs-hrms-frontend.onrender.com').trim().replace(/\/+$/, '');
+  if (!link) return base;
+  try { return new URL(link, `${base}/`).toString(); } catch { return base; }
+};
 const wrap = (title: string, bodyHtml: string) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" /></head><body style="margin:0;background:#f4f6fb;font-family:Segoe UI,Arial,sans-serif;color:#1b2237;font-size:14px;line-height:1.45">
 <div style="max-width:520px;margin:12px auto;background:#fff;border:1px solid #e3e7f0;border-radius:10px;overflow:hidden;font-size:14px">
 <div style="background:#2f5bea;padding:12px 16px;text-align:center"><img src="cid:adrs-logo" alt="ADRS Innovation &amp; Tech" style="display:inline-block;width:160px;max-width:70%;height:auto;max-height:58px;object-fit:contain;object-position:center" /></div>
 <div style="padding:18px 20px;font-size:14px"><h2 style="margin:0 0 9px;font-size:18px;line-height:1.25">${title}</h2>${bodyHtml}</div>
-<div style="padding:10px 16px;background:#f8f9fc;color:#667089;font-size:11px">This is an automated message. If you did not expect it, contact your administrator.</div></div></body></html>`;
+<div style="padding:10px 16px;background:#f8f9fc;color:#667089;font-size:11px;text-align:center">This is an automated message. If you did not expect it, contact your administrator.<br/><a href="${websiteUrl()}" style="display:inline-block;margin-top:5px;color:#1558c9;font-weight:700;word-break:break-all">Open ADRS HRMS website</a></div></div></body></html>`;
 
 /** Sends an e-mail. With no SMTP configured it prints the message to the console (dev) and returns false. */
 export async function sendMail(to: string, subject: string, title: string, bodyHtml: string, text: string, htmlOverride?: string): Promise<boolean> {
@@ -137,6 +146,10 @@ export const passwordResetMail = (to: string, resetUrl: string) =>
     `<p>We received a request to reset your ADRS HRMS password.</p><p><a href="${resetUrl}" style="display:inline-block;padding:11px 18px;background:#2f5bea;color:#fff;text-decoration:none;border-radius:7px;font-weight:700">Reset password</a></p><p>This link expires in 30 minutes and can be used only once. If you did not request this, you can safely ignore this email.</p>`,
     `Reset your ADRS HRMS password using this link (expires in 30 minutes): ${resetUrl}`);
 
-export const notificationMail = (to: string, title: string, body?: string | null) =>
-  sendMail(to, title, title, `<p>${body ?? ''}</p>`, `${title}${body ? ' — ' + body : ''}`);
+export const notificationMail = (to: string, title: string, body?: string | null, link?: string) => {
+  const actionUrl = websiteUrl(link);
+  return sendMail(to, title, title,
+    `<p>${body ?? ''}</p>${link ? `<p style="font-size:12px;color:#667089;word-break:break-all">Attendance page: <a href="${actionUrl}">${actionUrl}</a></p>` : ''}<p style="font-size:12px;color:#667089;word-break:break-all">Website: <a href="${websiteUrl()}">${websiteUrl()}</a></p>`,
+    `${title}${body ? ' — ' + body : ''}${link ? ` Attendance page: ${actionUrl}` : ''} Website: ${websiteUrl()}`);
+};
 
