@@ -2,6 +2,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import fs from 'node:fs';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import { prisma, h, bad, forbidden, notFound, R, ROLES, MAX_SUPER_ADMINS, audit, settings, resetSettingsCache, DEFAULT_SETTINGS, PANEL, notifyUser } from '../core.js';
 import { auth, requireRoles, me } from '../auth.js';
@@ -9,6 +10,7 @@ import { runEscalations } from '../approvals.js';
 import { tempPassword, emailCredentials } from './employees.js';
 import { sendMail, emailConfigured, smtpSummary, smtpLastError, setSmtp, verifySmtp, type SmtpCfg } from '../mailer.js';
 import { encrypt, decrypt } from '../core.js';
+import { deliverTrackedEmail, escapeEmailHtml } from '../emailDelivery.js';
 
 export const router = Router();
 router.use(auth);
@@ -217,6 +219,32 @@ router.post(
     res.json({ ok: true });
   }),
 );
+
+// ---- Super Admin email centre ----
+router.get('/admin/email-deliveries', requireRoles('SUPER_ADMIN'), h(async (req, res) => {
+  const take = Math.min(Number(req.query.take) || 200, 1000);
+  const rows = await prisma.emailDelivery.findMany({
+    take, orderBy: { createdAt: 'desc' },
+    include: { recipientUser: { include: { employee: { select: { name: true, empCode: true } } } } },
+  });
+  res.json(rows);
+}));
+
+router.post('/admin/send-email', requireRoles('SUPER_ADMIN'), h(async (req, res) => {
+  const b = z.object({ userId: z.string().optional(), subject: z.string().trim().min(2).max(180), message: z.string().trim().min(1).max(10000) }).parse(req.body);
+  const users = await prisma.user.findMany({
+    where: { status: 'ACTIVE', employeeId: { not: null }, ...(b.userId ? { id: b.userId } : {}) },
+    select: { id: true, email: true, employee: { select: { name: true } } },
+  });
+  if (!users.length) throw bad(b.userId ? 'Employee not found or inactive' : 'No active employees found');
+  const batchId = crypto.randomUUID();
+  const html = `<p>${escapeEmailHtml(b.message).replace(/\r?\n/g, '<br />')}</p>`;
+  const rows = await Promise.all(users.map((u) => deliverTrackedEmail({ id: u.id, email: u.email, employee: u.employee }, {
+    kind: 'MANUAL', batchId, subject: b.subject, title: b.subject, html, text: b.message,
+  })));
+  await audit(me(req), 'SEND_EMAIL', 'EmailDelivery', batchId, undefined, { subject: b.subject, recipients: users.length });
+  res.json({ batchId, total: rows.length, sent: rows.filter((r) => r.status === 'SENT').length, failed: rows.filter((r) => r.status !== 'SENT').length, deliveries: rows });
+}));
 
 // ---- e-mail (SMTP) settings, edited in the app by the Super Admin; password is encrypted at rest ----
 export async function loadSmtpFromDb() {

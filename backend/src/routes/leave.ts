@@ -1,10 +1,12 @@
 import { Router } from 'express';
+import crypto from 'node:crypto';
 import { z } from 'zod';
 import {
   prisma, h, bad, forbidden, notFound, R, audit, today, eachDay, dow, holidaySet, settings, addDays, notifyEmp,
 } from '../core.js';
 import { auth, requireRoles, me, meEmp, subordinates } from '../auth.js';
 import { createRequest, registerHandler, cancelRequest } from '../approvals.js';
+import { deliverTrackedEmail, escapeEmailHtml } from '../emailDelivery.js';
 
 export const router = Router();
 router.use(auth);
@@ -88,6 +90,17 @@ router.post(
     const b = z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), name: z.string().min(2), location: z.string().default('ALL'), optional: z.boolean().default(false) }).parse(req.body);
     const x = await prisma.holiday.create({ data: b });
     await audit(me(req), 'CREATE', 'Holiday', x.id, undefined, x);
+    const users = await prisma.user.findMany({ where: { status: 'ACTIVE', employeeId: { not: null } }, select: { id: true, email: true, employee: { select: { name: true } } } });
+    const locationText = x.location === 'ALL' ? 'all locations' : x.location;
+    const batchId = crypto.randomUUID();
+    await Promise.all(users.map(async (u) => {
+      await prisma.notification.create({ data: { userId: u.id, title: `Holiday announced: ${x.name}`, body: `Holiday on ${x.date} for ${locationText}.`, link: '/leave' } });
+      await deliverTrackedEmail({ id: u.id, email: u.email, employee: u.employee }, {
+        kind: 'HOLIDAY', batchId, subject: `Holiday announced: ${x.name}`, title: `Holiday announced: ${x.name}`,
+        html: `<p>Hello${u.employee?.name ? ` <b>${escapeEmailHtml(u.employee.name)}</b>` : ''},</p><p><b>${escapeEmailHtml(x.name)}</b> is a holiday on <b>${x.date}</b> for ${escapeEmailHtml(locationText)}.</p>`,
+        text: `Holiday announced: ${x.name}. Holiday on ${x.date} for ${locationText}.`,
+      });
+    }));
     res.json(x);
   }),
 );

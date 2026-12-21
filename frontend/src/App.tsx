@@ -19,7 +19,7 @@ const ICON: Record<string, LucideIcon> = {
   '/': LayoutDashboard, '/today': Sun, '/attendance': Clock, '/leave': Plane, '/tasks': ListChecks, '/worklogs': PencilLine, '/timesheets': Table2, '/payslips': IndianRupee, '/claims': Wallet,
   '/profile': UserRound, '/profile-settings': Settings2, '/notifications': BellIcon, '/admin-notifications': BellIcon, '/performance': Star, '/assets': Laptop, '/exit': DoorOpen, '/approvals': CheckCheck, '/team': UsersRound, '/employees': Users, '/teams': Network, '/recruitment': UserPlus,
   '/attendance-admin': CalendarCheck, '/leave-admin': CalendarDays, '/payroll': IndianRupee, '/clients': Building2, '/oversight': Eye, '/hr-performance': Trophy, '/asset-register': Boxes, '/exits': DoorOpen,
-  '/users': ShieldCheck, '/org': Building2, '/approval-matrix': GitBranch, '/settings': SlidersHorizontal, '/audit': ScrollText, '/health': HeartPulse, '/projects': FolderKanban, '/project-overview': FolderKanban, '/skills': Award, '/referrals': Gift, '/resources': Contact, '/requests': UserPlus,
+  '/users': ShieldCheck, '/org': Building2, '/approval-matrix': GitBranch, '/settings': SlidersHorizontal, '/audit': ScrollText, '/health': HeartPulse, '/email-center': Mail, '/projects': FolderKanban, '/project-overview': FolderKanban, '/skills': Award, '/referrals': Gift, '/resources': Contact, '/requests': UserPlus,
   '/client-timesheets': Table2, '/contracts': FileText, '/client-users': Users, '/directory': Contact, '/announcements': Megaphone, '/tickets': LifeBuoy, '/reports': BarChart3,
 };
 
@@ -76,6 +76,7 @@ const ROUTES: RouteDef[] = [
   { path: '/settings', label: 'Policies', group: 'Admin', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'), el: <Ad.Settings /> },
   { path: '/audit', label: 'Audit logs', group: 'Admin', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'), el: <Ad.Audit /> },
   { path: '/health', label: 'System health', group: 'Admin', show: inRoles(...ADMIN), el: <Ad.Health /> },
+  { path: '/email-center', label: 'Email centre', group: 'Admin', show: inRoles('SUPER_ADMIN'), el: <Ad.EmailCenter /> },
   { path: '/admin-notifications', label: 'Notifications', group: 'Admin', show: inRoles('SUPER_ADMIN'), el: <Me.Notifications /> },
   // client
   { path: '/resources', label: 'Deployed resources', group: 'Client', show: inRoles('CLIENT_ADMIN', 'CLIENT_APPROVER'), el: <Cl.Resources /> },

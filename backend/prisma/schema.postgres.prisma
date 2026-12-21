@@ -28,6 +28,7 @@ model User {
   client             Client?   @relation(fields: [clientId], references: [id])
   createdAt          DateTime  @default(now())
   notifications      Notification[]
+  emailDeliveries    EmailDelivery[]
   passwordResetTokens PasswordResetToken[]
 }
 
@@ -619,6 +620,24 @@ model Notification {
   link      String?
   read      Boolean  @default(false)
   createdAt DateTime @default(now())
+}
+
+model EmailDelivery {
+  id              String    @id @default(cuid())
+  batchId         String
+  kind            String
+  recipientUserId String?
+  recipientUser   User?     @relation(fields: [recipientUserId], references: [id])
+  recipientEmail  String
+  recipientName   String?
+  subject         String
+  status          String    @default("PENDING")
+  error           String?
+  sentAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  @@index([batchId])
+  @@index([createdAt])
 }
 
 model AuditLog {

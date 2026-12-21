@@ -209,3 +209,40 @@ export function EmailSettings() {
     </>
   );
 }
+
+// ================= Email centre (Super Admin) =================
+export function EmailCenter() {
+  const employees = useLoad(() => api.get<any[]>('/admin/users'), []);
+  const deliveries = useLoad(() => api.get<any[]>('/admin/email-deliveries?take=300'), []);
+  const [to, setTo] = useState('');
+  const [subject, setSubject] = useState('');
+  const [message, setMessage] = useState('');
+  const { run, busy } = useAction();
+  const send = async () => {
+    if (!subject.trim() || !message.trim()) throw new Error('Subject and message are required');
+    await api.post('/admin/send-email', { userId: to || undefined, subject, message });
+    setSubject(''); setMessage(''); deliveries.reload();
+  };
+  return (
+    <>
+      <PageHeader title="Email centre" sub="Send a message and check delivery status for holiday and manual emails" />
+      <div className="grid g-main">
+        <Card title="Send email">
+          <div className="form-grid">
+            <label className="field full"><span>Send to</span><select className="input" value={to} onChange={(e) => setTo(e.target.value)}><option value="">All active employees</option>{(employees.data ?? []).filter((u: any) => u.name && u.status === 'ACTIVE').map((u: any) => <option key={u.id} value={u.id}>{u.name} — {u.email}</option>)}</select></label>
+            <label className="field full"><span>Subject</span><input className="input" value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject" /></label>
+            <label className="field full"><span>Message</span><textarea className="input" rows={7} value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Write your message..." /></label>
+            <div className="modal-actions full"><Btn kind="primary" busy={busy} onClick={() => run(send, 'Email queued and delivery report updated')}>Send email</Btn></div>
+          </div>
+        </Card>
+        <Card title="Recent delivery report" pad={false}><Async state={deliveries} empty="No email deliveries yet.">{(rows) => <Table search cols={[
+          { key: 'createdAt', label: 'When', render: (r: any) => fmtDateTime(r.createdAt) },
+          { key: 'recipient', label: 'Employee', render: (r: any) => <span><b>{r.recipientName ?? r.recipientUser?.employee?.name ?? '—'}</b><br /><small className="muted">{r.recipientEmail}</small></span> },
+          { key: 'subject', label: 'Subject' }, { key: 'kind', label: 'Type' },
+          { key: 'status', label: 'Status', render: (r: any) => <Badge v={r.status === 'SENT' ? 'ACTIVE' : r.status === 'FAILED' ? 'REJECTED' : 'PENDING'} text={r.status} /> },
+          { key: 'error', label: 'Details', render: (r: any) => r.error ?? '—' },
+        ]} rows={rows} />}</Async></Card>
+      </div>
+    </>
+  );
+}
