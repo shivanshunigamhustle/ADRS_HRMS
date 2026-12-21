@@ -433,6 +433,10 @@ a:active {
 :root[data-theme='dark'] .topbar, :root[data-theme='dark'] .sidebar { background: rgba(7, 15, 30, .58); border-color: rgba(255, 255, 255, .18); backdrop-filter: blur(18px); }
 :root[data-theme='dark'] .content { background: transparent; }
 :root[data-theme='dark'] .card, :root[data-theme='dark'] .stat, :root[data-theme='dark'] .tcard, :root[data-theme='dark'] .modal, :root[data-theme='dark'] .dropdown, :root[data-theme='dark'] .search-result { background: rgba(12, 24, 43, .72); backdrop-filter: blur(20px); border-color: rgba(255, 255, 255, .18); }
+:root[data-theme='dark'] .legend-dot.leave, :root[data-theme='dark'] .legend-dot.not-marked { background: #ff7187; border-color: #ffd5dc; box-shadow: 0 0 0 2px rgba(255, 113, 135, .18); }
+:root[data-theme='dark'] .legend-dot.holiday { background: #ffd166; border-color: #fff1bd; box-shadow: 0 0 0 2px rgba(255, 209, 102, .18); }
+:root[data-theme='dark'] .leave-day.has-leave { background: rgba(255, 93, 116, .30); border-color: rgba(255, 190, 200, .65); }
+:root[data-theme='dark'] .leave-day.holiday-day { background: rgba(255, 209, 102, .18); border-color: rgba(255, 224, 150, .55); color: #fff1bd; }
 :root[data-theme='dark'] .card-head, :root[data-theme='dark'] .table th { background: rgba(255, 255, 255, .055); }
 :root[data-theme='dark'] .nav a, :root[data-theme='dark'] .nav-group, :root[data-theme='dark'] .tabs button, :root[data-theme='dark'] .icon-btn, :root[data-theme='dark'] .global-search-button, :root[data-theme='dark'] .link { color: var(--text); }
 :root[data-theme='dark'] .nav a:hover, :root[data-theme='dark'] .nav-group:hover, :root[data-theme='dark'] .top-project-link:hover { background: transparent; color: #fff !important; }
