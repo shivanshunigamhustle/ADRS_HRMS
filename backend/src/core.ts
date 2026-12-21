@@ -221,7 +221,11 @@ export async function notifyUser(userId: string | null | undefined, title: strin
   // delivered moments ago.
   const duplicateSince = new Date(Date.now() - 10 * 60_000);
   const duplicate = await prisma.notification.findFirst({
-    where: { userId, title, body: body ?? null, createdAt: { gte: duplicateSince } },
+    // The body of attendance notifications contains the current timestamp,
+    // so comparing it made a retried request look like a new event and sent
+    // the same e-mail twice.  The same user/title/link identifies the event
+    // within the short retry window; keep the body free to contain details.
+    where: { userId, title, link: link ?? null, createdAt: { gte: duplicateSince } },
     select: { id: true },
   });
   if (duplicate) return;

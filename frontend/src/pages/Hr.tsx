@@ -23,9 +23,9 @@ export function Employees() {
     <>
       <PageHeader title="Employees" sub="Employee master — single source of truth" actions={canEdit && <Btn kind="primary" onClick={() => setAdd(true)}>Onboard employee</Btn>} />
       <Card pad={false}><Async state={s}>{(rows) => <div style={{ padding: 14 }}><Table search cols={[
-        { key: 'empCode', label: 'ID' }, { key: 'name', label: 'Name', render: (e: any) => <b>{e.name}</b> }, { key: 'department', label: 'Department', render: (e: any) => e.department?.name }, { key: 'designation', label: 'Designation', render: (e: any) => e.designation?.name },
+        { key: '_serial', label: 'S.No.' }, { key: 'empCode', label: 'ID' }, { key: 'name', label: 'Name', render: (e: any) => <b>{e.name}</b> }, { key: 'department', label: 'Department', render: (e: any) => e.department?.name }, { key: 'designation', label: 'Designation', render: (e: any) => e.designation?.name },
         { key: 'manager', label: 'Reports to (L1)', render: (e: any) => e.manager?.name }, { key: 'type', label: 'Type', render: (e: any) => title(e.type) }, { key: 'doj', label: 'Joined', render: (e: any) => fmtDate(e.doj) }, { key: 'status', label: 'Status', render: (e: any) => <Badge v={e.status} /> },
-      ]} rows={rows} onRow={(e: any) => setSel(e.id)} /></div>}</Async></Card>
+      ]} rows={rows.map((e: any, i: number) => ({ ...e, _serial: i + 1 }))} onRow={(e: any) => setSel(e.id)} /></div>}</Async></Card>
       {add && <FormModal wide title="Onboard new employee" submitLabel="Create employee & account" fields={[
         ...(user!.role === 'SUPER_ADMIN' ? [{ name: 'empCode', label: 'Employee ID / Code (Super Admin only)', required: true, placeholder: 'e.g. ADRS-0001' }] : []), { name: 'name', label: 'Full name', required: true }, { name: 'email', label: 'Official email', type: 'email', required: true }, { name: 'phone', label: 'Mobile (10 digits)' }, { name: 'gender', label: 'Gender', type: 'select', options: [{ value: 'F', label: 'Female' }, { value: 'M', label: 'Male' }, { value: 'O', label: 'Other' }] },
         { name: 'dob', label: 'Date of birth', type: 'date' }, { name: 'doj', label: 'Date of joining', type: 'date', required: true }, { name: 'location', label: 'Branch', type: 'select', options: BRANCH_OPTIONS, required: true },

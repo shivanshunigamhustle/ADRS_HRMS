@@ -50,8 +50,8 @@ export const verifySmtp = async (c: SmtpCfg) => { await build(c).verify(); };
 // Brevo API and SMTP messages so logo delivery works after deployment too.
 const mailerDir = path.dirname(fileURLToPath(import.meta.url));
 const logoPath = [
-  path.resolve(mailerDir, '../../frontend/public/adrs-logo-reference.png'),
   path.resolve(mailerDir, '../assets/logo.png'),
+  path.resolve(mailerDir, '../../frontend/public/logo-dark.webp'),
   path.resolve(process.cwd(), 'frontend/public/adrs-logo-reference.png'),
   path.resolve(process.cwd(), 'backend/assets/logo.png'),
   path.resolve(process.cwd(), 'assets/logo.png'),
@@ -69,7 +69,7 @@ const websiteUrl = (link?: string) => {
 };
 const wrap = (title: string, bodyHtml: string) => `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1" /></head><body style="margin:0;background:#f4f6fb;font-family:Segoe UI,Arial,sans-serif;color:#1b2237;font-size:14px;line-height:1.45">
 <div style="max-width:520px;margin:12px auto;background:#fff;border:1px solid #e3e7f0;border-radius:10px;overflow:hidden;font-size:14px">
-<div style="background:#2f5bea;padding:12px 16px;text-align:center"><img src="cid:${logoCid}" alt="ADRS Innovation &amp; Tech" style="display:inline-block;width:160px;max-width:70%;height:auto;max-height:58px;object-fit:contain;object-position:center" /></div>
+<div style="background:#2f5bea;padding:14px 16px;text-align:center"><img src="cid:${logoCid}" alt="ADRS Innovation &amp; Tech" style="display:inline-block;width:220px;max-width:80%;height:auto;object-fit:contain;object-position:center" /></div>
 <div style="padding:18px 20px;font-size:14px"><h2 style="margin:0 0 9px;font-size:18px;line-height:1.25">${title}</h2>${bodyHtml}</div>
 <div style="padding:10px 16px;background:#f8f9fc;color:#667089;font-size:11px;text-align:center">This is an automated message. If you did not expect it, contact your administrator.<br/><a href="${websiteUrl()}" style="display:inline-block;margin-top:5px;color:#1558c9;font-weight:700;word-break:break-all">Open ADRS HRMS website</a></div></div></body></html>`;
 
@@ -95,9 +95,10 @@ export async function sendMail(to: string, subject: string, title: string, bodyH
   const frontendUrl = process.env.FRONTEND_URL?.trim();
   const logoUrl = process.env.BREVO_LOGO_URL?.trim()
     || (frontendUrl ? new URL('/adrs-logo-reference.png', frontendUrl).toString() : new URL('/api/v1/mail-logo.png', publicAppUrl).toString());
-  const inlineHtml = logoPath ? html : html.replaceAll(`cid:${logoCid}`, logoUrl);
+  // Brevo does not reliably render CID attachments inline. Use the public
+  // logo URL there; SMTP continues to use the inline CID attachment below.
+  const inlineHtml = html.replaceAll(`cid:${logoCid}`, logoUrl);
   const payload: any = { sender: { email: fromEmail, name: fromName }, replyTo: { email: replyTo }, to: [{ email: to }], subject, htmlContent: inlineHtml, textContent: text };
-  if (logoPath) payload.attachment = [{ name: logoFilename, content: fs.readFileSync(logoPath).toString('base64') }];
     try {
       const response = await fetch('https://api.brevo.com/v3/smtp/email', { method: 'POST', headers: { 'api-key': process.env.BREVO_API_KEY!, 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(payload) });
       if (!response.ok) { const detail = await response.text(); throw new Error(`Brevo API ${response.status}: ${detail.slice(0, 240)}`); }
