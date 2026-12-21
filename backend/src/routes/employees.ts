@@ -6,7 +6,7 @@ import path from 'node:path';
 import multer from 'multer';
 import { z } from 'zod';
 import {
-  prisma, h, bad, forbidden, notFound, R, MAX_SUPER_ADMINS, audit, encrypt, decrypt, mask, today, notifyEmp, notifyUser,
+  prisma, h, bad, forbidden, notFound, R, MAX_SUPER_ADMINS, audit, encrypt, decrypt, mask, today, notifyEmp, notifyUser, DEFAULT_EMPLOYEE_WORK_DAYS, parseEmployeeWorkDays,
   ACCOUNT_NO_RE, PAN_RE, IFSC_RE, MOBILE_RE, verhoeff,
 } from '../core.js';
 import { auth, requireRoles, me, meEmp, isManagerOf } from '../auth.js';
@@ -45,7 +45,7 @@ function serialize(e: any, level: 'full' | 'basic' = 'full') {
     const { uan, pfNumber, esiNumber, bankName, ifsc, taxRegime, ptState, dob, ...b } = rest;
     return b;
   }
-  return { ...rest, userRole: user?.role, pan: mask(pan), aadhaar: mask(aadhaar), accountNo: mask(accountNo) };
+  return { ...rest, workDays: parseEmployeeWorkDays(rest.workDays), userRole: user?.role, pan: mask(pan), aadhaar: mask(aadhaar), accountNo: mask(accountNo) };
 }
 
 export async function nextEmpCode() {
@@ -285,6 +285,7 @@ const empSchema = z.object({
   location: z.string().optional(),
   managerId: z.string().optional().nullable(),
   workMode: z.string().optional(),
+  workDays: z.array(z.number().int().min(0).max(6)).optional(),
   probationEnd: z.string().optional().nullable(),
   role: z.string().default('EMPLOYEE'),
   address: z.string().optional().nullable(),
@@ -310,6 +311,7 @@ function prepare(b: Record<string, any>) {
   if (d.ifsc) d.ifsc = String(d.ifsc).toUpperCase();
   for (const k of ['pan', 'ifsc', 'accountNo', 'aadhaar', 'phone']) if (d[k]) validateField(k, d[k]);
   for (const k of SENSITIVE) if (d[k]) d[k] = encrypt(d[k]);
+  if (d.workDays !== undefined) d.workDays = JSON.stringify(parseEmployeeWorkDays(d.workDays));
   return d;
 }
 
@@ -328,7 +330,7 @@ export async function createEmployee(actor: { userId?: string; email?: string; r
   const empCode = actor.role === 'SUPER_ADMIN' && requestedCode?.trim() ? requestedCode.trim() : await nextEmpCode();
   if (await prisma.employee.findUnique({ where: { empCode } })) throw bad('Employee ID/Code already exists');
   const pw = tempPassword();
-  const emp = await prisma.employee.create({ data: { ...prepare(b), email: b.email.toLowerCase(), empCode } as any });
+  const emp = await prisma.employee.create({ data: { ...prepare({ ...b, workDays: b.workDays ?? DEFAULT_EMPLOYEE_WORK_DAYS }), email: b.email.toLowerCase(), empCode } as any });
   const account = await prisma.user.create({ data: { email: emp.email, passwordHash: await bcrypt.hash(pw, 10), role, employeeId: emp.id, mustChangePassword: true } });
   await initLeaveBalances(emp.id, emp.doj, emp.type);
   for (const [title, owner] of ONBOARDING) await prisma.onboardingTask.create({ data: { empId: emp.id, title, owner, dueDate: emp.doj } });

@@ -97,6 +97,18 @@ export const DEFAULT_SETTINGS: Record<string, unknown> = {
     { upTo: null, amount: 208 },
   ],
 };
+
+export const DEFAULT_EMPLOYEE_WORK_DAYS = [1, 2, 3, 4, 5, 6];
+export function parseEmployeeWorkDays(value: unknown): number[] {
+  let raw: unknown = value;
+  if (typeof raw === 'string') {
+    const text = raw;
+    try { raw = JSON.parse(text); } catch { raw = text.split(',').map((x: string) => Number(x.trim())); }
+  }
+  if (!Array.isArray(raw)) return [...DEFAULT_EMPLOYEE_WORK_DAYS];
+  const days = [...new Set(raw.map(Number).filter((x) => Number.isInteger(x) && x >= 0 && x <= 6))].sort((a, b) => a - b);
+  return days.length ? days : [...DEFAULT_EMPLOYEE_WORK_DAYS];
+}
 let settingsCache: Record<string, unknown> | null = null;
 export async function settings(): Promise<Record<string, any>> {
   if (!settingsCache) {

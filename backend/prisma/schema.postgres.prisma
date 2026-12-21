@@ -80,6 +80,8 @@ model Employee {
   manager       Employee?    @relation("Reporting", fields: [managerId], references: [id])
   reports       Employee[]   @relation("Reporting")
   workMode      String       @default("OFFICE")
+  // JSON array of JS day numbers: Sunday=0 ... Saturday=6.
+  workDays      String       @default("[1,2,3,4,5,6]")
   status        String       @default("ACTIVE") // ACTIVE, NOTICE, EXITED
   probationEnd  String?
   confirmedOn   String?

@@ -1,6 +1,6 @@
 // Scheduler (Spec 2.4 platform services): escalations, client auto-approval, reminders, exit closure.
 // In production run these from a queue/cron (Redis + BullMQ); the logic is the same.
-import { prisma, today, addDays, notifyEmp, notifyUser, notifyRole, dow, holidaySet, settings, diffDays } from './core.js';
+import { prisma, today, addDays, notifyEmp, notifyUser, notifyRole, dow, holidaySet, settings, diffDays, parseEmployeeWorkDays } from './core.js';
 import { runEscalations } from './approvals.js';
 import { closeDueExits } from './routes/extra.js';
 
@@ -28,7 +28,7 @@ async function dailyReminders() {
   const s = await settings();
   if (s.weeklyOffs.includes(dow(t)) || (await holidaySet(t, t)).size) return;
   // no check-in yet
-  const emps = await prisma.employee.findMany({ where: { status: 'ACTIVE' }, select: { id: true } });
+  const emps = await prisma.employee.findMany({ where: { status: 'ACTIVE' }, select: { id: true, workDays: true } });
   const present = new Set((await prisma.attendanceDay.findMany({ where: { date: t } })).map((a) => a.empId));
   const onLeave = new Set((await prisma.leaveRequest.findMany({ where: { status: 'APPROVED', fromDate: { lte: t }, toDate: { gte: t } } })).map((l) => l.empId));
   for (const e of emps) if (!present.has(e.id) && !onLeave.has(e.id)) await notifyEmp(e.id, 'You have not checked in yet today', undefined, '/today');
@@ -60,12 +60,12 @@ async function attendanceScheduleReminders() {
   const current = indiaTime();
   const t = today();
   if (s.weeklyOffs.includes(dow(t)) || (await holidaySet(t, t)).size) return;
-  const emps = await prisma.employee.findMany({ where: { status: 'ACTIVE' }, select: { id: true } });
+  const emps = await prisma.employee.findMany({ where: { status: 'ACTIVE' }, select: { id: true, workDays: true } });
   const rows = await prisma.attendanceDay.findMany({ where: { date: t } });
   const byEmp = new Map(rows.map((r) => [r.empId, r]));
   const onLeave = new Set((await prisma.leaveRequest.findMany({ where: { status: 'APPROVED', fromDate: { lte: t }, toDate: { gte: t } } })).map((l) => l.empId));
-  if (current === reminder(checkIn)) for (const e of emps) if (!byEmp.get(e.id)?.firstIn && !onLeave.has(e.id)) await notifyEmp(e.id, 'Check-in reminder', `Please check in at ${checkIn} (reminder sent ${lead} minutes early).`, '/today');
-  if (current === reminder(checkOut)) for (const e of emps) if (byEmp.get(e.id)?.firstIn && !byEmp.get(e.id)?.lastOut) await notifyEmp(e.id, 'Check-out reminder', `Please check out at ${checkOut} (reminder sent ${lead} minutes early).`, '/today');
+  if (current === reminder(checkIn)) for (const e of emps) if (parseEmployeeWorkDays(e.workDays).includes(dow(t)) && !byEmp.get(e.id)?.firstIn && !onLeave.has(e.id)) await notifyEmp(e.id, 'Check-in reminder', `Please check in at ${checkIn} (reminder sent ${lead} minutes early).`, '/today');
+  if (current === reminder(checkOut)) for (const e of emps) if (parseEmployeeWorkDays(e.workDays).includes(dow(t)) && byEmp.get(e.id)?.firstIn && !byEmp.get(e.id)?.lastOut) await notifyEmp(e.id, 'Check-out reminder', `Please check out at ${checkOut} (reminder sent ${lead} minutes early).`, '/today');
   void now;
 }
 

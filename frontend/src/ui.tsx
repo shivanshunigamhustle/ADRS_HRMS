@@ -212,14 +212,14 @@ export function DateInput({ value, onChange, className = 'input', required, aria
 
 // ---------- forms ----------
 export interface FieldDef {
-  name: string; label: string; type?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'checkbox' | 'email' | 'password' | 'month';
+  name: string; label: string; type?: 'text' | 'number' | 'date' | 'select' | 'textarea' | 'checkbox' | 'email' | 'password' | 'month' | 'days';
   options?: { value: string; label: string }[]; required?: boolean; placeholder?: string; hint?: string; step?: string; half?: boolean;
 }
 export function FormModal({ title, fields, initial = {}, submitLabel = 'Save', onSubmit, onClose, wide }: {
   title: string; fields: FieldDef[]; initial?: Record<string, any>; submitLabel?: string; wide?: boolean;
   onSubmit: (v: Record<string, any>) => Promise<unknown>; onClose: () => void;
 }) {
-  const [v, setV] = useState<Record<string, any>>(() => { const o: Record<string, any> = {}; fields.forEach((f) => (o[f.name] = initial[f.name] ?? (f.type === 'checkbox' ? false : ''))); return o; });
+  const [v, setV] = useState<Record<string, any>>(() => { const o: Record<string, any> = {}; fields.forEach((f) => (o[f.name] = initial[f.name] ?? (f.type === 'checkbox' ? false : f.type === 'days' ? [1, 2, 3, 4, 5, 6] : ''))); return o; });
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState<Record<string, boolean>>({});
@@ -231,6 +231,7 @@ export function FormModal({ title, fields, initial = {}, submitLabel = 'Save', o
       for (const f of fields) {
         const x = v[f.name];
         if (f.type === 'number') { if (x !== '' && x !== null) out[f.name] = Number(x); }
+        else if (f.type === 'days') out[f.name] = Array.isArray(x) ? x.map(Number) : [];
         else if (x !== '' || f.type === 'checkbox') out[f.name] = x;
       }
       await onSubmit(out);
@@ -250,6 +251,8 @@ export function FormModal({ title, fields, initial = {}, submitLabel = 'Save', o
               </select>
             ) : f.type === 'textarea' ? (
               <textarea className="input" rows={3} value={v[f.name]} required={f.required} placeholder={f.placeholder} onChange={(e) => setV({ ...v, [f.name]: e.target.value })} />
+            ) : f.type === 'days' ? (
+              <div className="days-picker">{[['0', 'Sunday'], ['1', 'Monday'], ['2', 'Tuesday'], ['3', 'Wednesday'], ['4', 'Thursday'], ['5', 'Friday'], ['6', 'Saturday']].map(([value, label]) => <label key={value} className="check"><input type="checkbox" checked={(v[f.name] ?? []).includes(Number(value))} onChange={(e) => { const days = (v[f.name] ?? []) as number[]; setV({ ...v, [f.name]: e.target.checked ? [...days, Number(value)].sort((a, b) => a - b) : days.filter((d) => d !== Number(value)) }); }} /><span>{label}</span></label>)}</div>
             ) : f.type === 'checkbox' ? (
               <><input type="checkbox" checked={!!v[f.name]} onChange={(e) => setV({ ...v, [f.name]: e.target.checked })} /><span>{f.label}</span></>
             ) : f.type === 'date' ? (

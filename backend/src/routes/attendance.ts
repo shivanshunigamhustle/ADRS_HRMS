@@ -2,7 +2,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
 import {
-  prisma, h, bad, forbidden, notFound, R, audit, today, eachDay, dow, holidaySet, settings, monthRange, daysInMonth, notifyEmp, notifyRole,
+  prisma, h, bad, forbidden, notFound, R, audit, today, eachDay, dow, holidaySet, settings, monthRange, daysInMonth, notifyEmp, notifyRole, parseEmployeeWorkDays,
 } from '../core.js';
 import { auth, requireRoles, me, meEmp, isManagerOf, subordinates } from '../auth.js';
 import { createRequest, registerHandler } from '../approvals.js';
@@ -90,7 +90,8 @@ router.post(
       update: { firstIn: now, workMode: b.workMode, status: 'PRESENT' },
       create: { empId, date: d, firstIn: now, workMode: b.workMode },
     });
-    await notifyEmp(empId, 'Check-in recorded', `Your check-in for ${d} was recorded at ${now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}. Work mode: ${b.workMode}.`, '/today');
+    const employee = await prisma.employee.findUnique({ where: { id: empId }, select: { workDays: true } });
+    if (parseEmployeeWorkDays(employee?.workDays).includes(dow(d))) await notifyEmp(empId, 'Check-in recorded', `Your check-in for ${d} was recorded at ${now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}. Work mode: ${b.workMode}.`, '/today');
     res.json(a);
   }),
 );
@@ -108,7 +109,8 @@ router.post(
     await prisma.punch.create({ data: { empId, ts: now, direction: 'OUT', workMode: a.workMode, ip: req.ip, source: 'web' } });
     const hours = Math.round(((+now - +a.firstIn) / 3600000) * 100) / 100;
     const updated = await prisma.attendanceDay.update({ where: { id: a.id }, data: { lastOut: now, hours } });
-    await notifyEmp(empId, 'Check-out recorded', `Your check-out for ${d} was recorded at ${now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}. Total hours: ${hours}.`, '/today');
+    const employee = await prisma.employee.findUnique({ where: { id: empId }, select: { workDays: true } });
+    if (parseEmployeeWorkDays(employee?.workDays).includes(dow(d))) await notifyEmp(empId, 'Check-out recorded', `Your check-out for ${d} was recorded at ${now.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata' })}. Total hours: ${hours}.`, '/today');
     res.json(updated);
   }),
 );
