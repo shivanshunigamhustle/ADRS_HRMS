@@ -280,7 +280,6 @@ function Login() {
         </picture>
         <span className="mobile-login-brand" aria-label="ADRS">ADRS</span>
         <div className="login-hero-copy">
-          <div className="hero-rule" />
           <h2>One platform for every people process.</h2>
           <ul className="feat">{feats.map(([I, t]) => <li key={t}><I size={18} />{t}</li>)}</ul>
         </div>
