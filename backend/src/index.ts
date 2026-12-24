@@ -88,15 +88,17 @@ app.use(onError);
 
 if (process.env.NODE_ENV !== 'test') {
   const port = Number(process.env.PORT || 4000);
-  provisionEnvSuperAdmin().then(() => {
+  // Load the SMTP settings before accepting requests. Previously this ran in
+  // the listen callback as fire-and-forget, so the first employee created by a
+  // non-Super-Admin could be mailed before the saved config was available.
+  provisionEnvSuperAdmin().then(() => loadSmtpFromDb()).then(() => {
     const host = process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1';
     app.listen(port, host, () => {
       console.log(`ADRS HRMS API listening on http://localhost:${port}`);
       startJobs();
-      loadSmtpFromDb().catch((e) => console.error('[smtp] load failed', e));
     });
   }).catch((e) => {
-    console.error('[auth] Super Admin provisioning failed:', e);
+    console.error('[startup] Super Admin provisioning / SMTP loading failed:', e);
     process.exit(1);
   });
   process.on('SIGINT', async () => { await prisma.$disconnect(); process.exit(0); });
