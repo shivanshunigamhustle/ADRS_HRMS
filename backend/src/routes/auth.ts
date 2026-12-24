@@ -143,7 +143,9 @@ router.post('/forgot-password', resetLimiter, h(async (req, res) => {
       await prisma.passwordResetToken.deleteMany({ where: { userId: u.id, usedAt: null } });
       const token = randomBytes(32).toString('hex');
       await prisma.passwordResetToken.create({ data: { userId: u.id, tokenHash: hashResetToken(token), expiresAt: new Date(Date.now() + 30 * 60_000) } });
-      const appUrl = process.env.APP_URL || process.env.FRONTEND_URL || 'http://localhost:5173';
+      // Password reset links must open the frontend application. APP_URL may
+      // point to the backend API in a split frontend/backend deployment.
+      const appUrl = (process.env.FRONTEND_URL || process.env.APP_URL || 'http://localhost:5173').trim().replace(/\/+$/, '');
       try { await passwordResetMail(email, `${appUrl.replace(/\/$/, '')}/?resetToken=${token}`); } catch (e) { console.error('[auth] password reset email failed:', e); }
     }
   }

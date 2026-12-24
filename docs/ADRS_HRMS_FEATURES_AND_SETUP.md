@@ -102,7 +102,11 @@ Backend CORS variable:
 
 ```text
 CORS_ORIGIN=https://YOUR-FRONTEND.onrender.com
+FRONTEND_URL=https://YOUR-FRONTEND.onrender.com
 ```
+
+`FRONTEND_URL` is used in employee e-mails so their login and notification
+links open the website rather than the backend API.
 
 Health check:
 

@@ -62,8 +62,12 @@ const logoFilename = logoPath?.toLowerCase().endsWith('.png') ? 'adrs-logo.png' 
 // Brevo renders an inline image when cid: exactly matches the attachment name.
 // Keep the same CID for SMTP and Brevo so both delivery paths show the logo.
 const logoCid = logoFilename;
+// Links in user-facing emails must open the frontend, not the backend API.
+// APP_URL is retained as a fallback for deployments that expose both from one
+// origin, but FRONTEND_URL always wins when it is configured.
+const appWebsiteUrl = () => (process.env.FRONTEND_URL || process.env.APP_URL || 'https://adrs-hrms-frontend.onrender.com').trim().replace(/\/+$/, '');
 const websiteUrl = (link?: string) => {
-  const base = (process.env.FRONTEND_URL || process.env.APP_URL || 'https://adrs-hrms-frontend.onrender.com').trim().replace(/\/+$/, '');
+  const base = appWebsiteUrl();
   if (!link) return base;
   try { return new URL(link, `${base}/`).toString(); } catch { return base; }
 };
@@ -141,7 +145,7 @@ export interface EmployeeMailDetails {
   doj?: string;
 }
 
-export const credentialsMail = (to: string, role: string, tempPassword: string, appUrl = process.env.APP_URL || process.env.FRONTEND_URL || 'https://adrs-hrms-frontend.onrender.com', details?: EmployeeMailDetails) =>
+export const credentialsMail = (to: string, role: string, tempPassword: string, appUrl = appWebsiteUrl(), details?: EmployeeMailDetails) =>
   sendMail(to, 'Your ADRS HRMS account', 'Your account is ready',
     `<p>Hello${details?.name ? ` <b>${details.name}</b>` : ''},</p><p>Your ADRS HRMS account is ready with the role <b>${role.replace(/_/g, ' ')}</b>.</p>${details ? `<table style="margin:12px 0"><tr><td style="color:#667089;padding-right:18px">Employee ID</td><td><b>${details.empCode ?? '-'}</b></td></tr><tr><td style="color:#667089;padding-right:18px">Department</td><td><b>${details.department ?? '-'}</b></td></tr><tr><td style="color:#667089;padding-right:18px">Designation</td><td><b>${details.designation ?? '-'}</b></td></tr><tr><td style="color:#667089;padding-right:18px">Joining date</td><td><b>${details.doj ?? '-'}</b></td></tr></table>` : ''}${appUrl ? `<p>Sign in at <a href="${appUrl}">${appUrl}</a></p>` : ''}<table style="margin:12px 0"><tr><td style="color:#667089;padding-right:12px">Login</td><td><b>${to}</b></td></tr><tr><td style="color:#667089;padding-right:12px">Temporary password</td><td><b style="font-family:monospace">${tempPassword}</b></td></tr></table><p>You will be asked to choose a new password the first time you sign in.</p>`,
     `An ADRS HRMS account was created for you (${role}).${appUrl ? ` Sign in at ${appUrl}` : ''} Use ${to} with temporary password ${tempPassword}. You must change it at first login.`);
