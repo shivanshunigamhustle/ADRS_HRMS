@@ -206,7 +206,6 @@ function GlobalSearch({ routes, onClose }: { routes: RouteDef[]; onClose: () => 
 function Bell() {
   const [open, setOpen] = useState(false);
   const n = useLoad(() => api.get<{ unread: number; items: any[] }>('/notifications'), []);
-  const nav = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => { const t = setInterval(n.reload, 60_000); return () => clearInterval(t); }, [n.reload]);
   useEffect(() => { const f = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); }; document.addEventListener('mousedown', f); return () => document.removeEventListener('mousedown', f); }, []);
@@ -219,7 +218,7 @@ function Bell() {
           <div className="row between" style={{ padding: '10px 14px', borderBottom: '1px solid var(--line)' }}><b>Notifications</b>{unread > 0 && <button className="link" onClick={async () => { await api.post('/notifications/read'); n.reload(); }}>Mark all read</button>}</div>
           {!n.data?.items.length && <div className="empty">You're all caught up.</div>}
           {n.data?.items.map((i) => (
-            <div key={i.id} className={`item ${i.read ? '' : 'unread'}`} onClick={async () => { await api.post('/notifications/read', { id: i.id }); setOpen(false); n.reload(); if (i.link) nav(i.link); }}>
+            <div key={i.id} className={`item ${i.read ? '' : 'unread'}`} onClick={async () => { await api.post('/notifications/read', { id: i.id }); setOpen(false); n.reload(); }}>
               <b>{i.title}</b>{i.body && <div>{i.body}</div>}<small>{fmtDateTime(i.createdAt)}</small>
             </div>
           ))}
