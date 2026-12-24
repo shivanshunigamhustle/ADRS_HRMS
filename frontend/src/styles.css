@@ -282,7 +282,7 @@ textarea.input { resize: vertical; }
     height: auto;
     margin: 0;
   }
-  .login-logo-image { content: url('/logo-dark.webp'); }
+  .login-logo-image { content: normal; }
   .mobile-login-brand { display: none !important; }
   .login-hero { min-height: 0; padding: 24px 18px; align-items: center; }
 }
@@ -308,14 +308,17 @@ textarea.input { resize: vertical; }
     left: auto;
     width: min(320px, 100%);
     max-width: 100%;
-    height: 130px;
+    height: auto;
     margin: 0 auto;
-    overflow: hidden;
-    background: #1165c9 url('/login-hero-reference.png') no-repeat -76px -34px;
-    background-size: 1420px auto;
+    overflow: visible;
+    background: transparent;
   }
   .login-logo-image {
-    display: none;
+    display: block;
+    width: 100%;
+    height: auto;
+    max-height: none;
+    object-fit: contain;
   }
   .mobile-login-brand { display: none !important; }
   .login-form {

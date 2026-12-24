@@ -275,8 +275,7 @@ function Login() {
       
       <div className="login-hero">
         <picture className="login-logo">
-          <source media="(max-width: 820px)" srcSet="/logo-dark.webp" />
-          <img className="login-logo-image" src="/logo-dark.webp" alt="ADRS Innovation & Tech" />
+          <img className="login-logo-image" src="/adrs-logo-mobile.png" alt="ADRS Innovation & Tech" />
         </picture>
         <span className="mobile-login-brand" aria-label="ADRS">ADRS</span>
         <div className="login-hero-copy">
