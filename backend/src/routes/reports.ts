@@ -1,7 +1,8 @@
 // Reports & analytics (Spec §13). Each report returns {title, columns, rows}; ?format=csv exports.
 import { Router } from 'express';
-import { prisma, h, forbidden, notFound, R, audit, today, addDays, monthRange, diffDays } from '../core.js';
-import { auth, me } from '../auth.js';
+import PDFDocument from 'pdfkit';
+import { prisma, h, forbidden, notFound, R, audit, today, addDays, monthRange, diffDays, settings } from '../core.js';
+import { auth, me, requireRoles } from '../auth.js';
 import { monthStatusesBulk } from './attendance.js';
 import { round } from '../payrollCalc.js';
 
@@ -217,6 +218,54 @@ router.get('/reports', h(async (req, res) => {
   const u = me(req);
   res.json(Object.entries(REPORTS).filter(([, r]) => r.roles.includes(u.role)).map(([key, r]) => ({ key, title: r.title, needsMonth: ['attendance-muster', 'not-marked', 'payroll-register', 'payroll-cost-department'].includes(key) })));
 }));
+
+router.get('/reports/worklog-daily/pdf', requireRoles('SUPER_ADMIN'), h(async (req, res) => {
+  const date = String(req.query.date || today());
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw forbidden('Invalid report date');
+  const [employees, logs, policy] = await Promise.all([
+    prisma.employee.findMany({ where: { status: 'ACTIVE' }, orderBy: { empCode: 'asc' }, select: { id: true, empCode: true, name: true, department: { select: { name: true } } } }),
+    prisma.workLog.findMany({ where: { date }, orderBy: { createdAt: 'asc' }, include: { task: { select: { title: true } } } }),
+    settings(),
+  ]);
+  const byEmployee = new Map<string, typeof logs>();
+  for (const log of logs) byEmployee.set(log.empId, [...(byEmployee.get(log.empId) ?? []), log]);
+  const doc = new PDFDocument({ size: 'A4', margin: 40 });
+  const chunks: Buffer[] = [];
+  const pdf = new Promise<Buffer>((resolve, reject) => {
+    doc.on('data', (chunk) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+  });
+  const ensureSpace = (height = 40) => { if (doc.y + height > 770) doc.addPage(); };
+  doc.fontSize(18).font('Helvetica-Bold').fillColor('#173a8f').text('Daily Employee Work Report');
+  doc.moveDown(0.3).fontSize(10).font('Helvetica').fillColor('#444').text(`Date: ${date}    |    Active employees: ${employees.length}    |    Company: ${policy.companyName ?? 'ADRS'}`);
+  doc.moveDown(0.8);
+  const totalHours = logs.reduce((sum, log) => sum + log.hours, 0);
+  doc.fontSize(10).font('Helvetica-Bold').fillColor('#111').text(`Total logged hours: ${totalHours.toFixed(2)}    |    Total entries: ${logs.length}`);
+  doc.moveDown(0.8);
+  for (const employee of employees) {
+    const mine = byEmployee.get(employee.id) ?? [];
+    ensureSpace(72);
+    doc.moveDown(0.35).fontSize(12).font('Helvetica-Bold').fillColor('#173a8f').text(`${employee.empCode} — ${employee.name}`);
+    doc.fontSize(9).font('Helvetica').fillColor('#555').text(`Department: ${employee.department?.name ?? '—'}    |    Entries: ${mine.length}    |    Hours: ${mine.reduce((sum, log) => sum + log.hours, 0).toFixed(2)}`);
+    if (!mine.length) { doc.fontSize(9).fillColor('#8a3b12').text('No work log submitted for this date.'); continue; }
+    for (const log of mine) {
+      ensureSpace(55);
+      const task = log.task?.title ?? log.activity;
+      doc.moveDown(0.25).fontSize(9).font('Helvetica-Bold').fillColor('#222').text(`${task} — ${log.hours}h — ${log.status}${log.billable ? ' — Billable' : ''}`);
+      doc.font('Helvetica').fillColor('#333').text(log.description || '—', { indent: 12 });
+      if (log.blocker) doc.fillColor('#9b2c2c').text(`Blocker: ${log.blocker}`, { indent: 12 });
+    }
+    doc.moveTo(40, doc.y + 6).lineTo(555, doc.y + 6).strokeColor('#d8dce5').stroke();
+  }
+  doc.end();
+  const buffer = await pdf;
+  await audit(me(req), 'REPORT_EXPORT', 'Report', 'worklog-daily-pdf', undefined, { date, employees: employees.length, entries: logs.length }, req.ip);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="daily-work-report-${date}.pdf"`);
+  res.send(buffer);
+}));
+
 router.get('/reports/:name', h(async (req, res) => {
   const u = me(req);
   const rep = REPORTS[req.params.name];

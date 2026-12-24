@@ -391,15 +391,21 @@ function TicketModal({ id, staff, onClose }: { id: string; staff: boolean; onClo
 
 // ================= Reports =================
 export function Reports() {
+  const { user } = useAuth();
   const list = useLoad(() => api.get<any[]>('/reports'), []);
   const [key, setKey] = useState('');
   const [month, setMonth] = useState(monthStr(new Date(Date.now() - 30 * 86400_000)));
+  const [dailyDate, setDailyDate] = useState(todayStr());
   const rep = list.data?.find((r) => r.key === key);
   const data = useLoad(() => (key ? api.get(`/reports/${key}?month=${month}`) : Promise.resolve(null)), [key, month]);
   const { run } = useAction();
   return (
     <>
       <PageHeader title="Reports & analytics" sub="Filter, review and export (CSV exports are audit-logged)" />
+      {user?.role === 'SUPER_ADMIN' && <Card title="Daily employee work report" className="mb">
+        <div className="row gap wrap"><input className="input inline" type="date" value={dailyDate} onChange={(e) => setDailyDate(e.target.value)} /><Btn kind="primary" onClick={() => run(() => api.download(`/reports/worklog-daily/pdf?date=${dailyDate}`, `daily-work-report-${dailyDate}.pdf`), 'Daily work report downloaded')}>Download PDF</Btn></div>
+        <p className="muted mt">Includes every active employee, work entries, hours, task/activity, description, billable flag and status.</p>
+      </Card>}
       <div className="grid g-main">
         <Card title="Catalogue" pad={false}>
           <ul className="list" style={{ padding: '0 8px' }}>{list.data?.map((r) => <li key={r.key} style={{ cursor: 'pointer', background: key === r.key ? 'var(--brand-soft)' : undefined, padding: '10px', borderRadius: 8 }} onClick={() => setKey(r.key)}>{r.title}</li>)}</ul>
