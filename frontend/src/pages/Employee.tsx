@@ -222,9 +222,10 @@ export function Tasks() {
   const dir = useLoad(() => (user!.isApprover || ['HR_HEAD', 'HR_EXEC', 'SUPER_ADMIN'].includes(user!.role) ? api.get<any[]>('/directory') : Promise.resolve([])), []);
   const projs = useLoad(() => api.get<any[]>('/projects').catch(() => []), []);
   const canAssign = user!.isApprover || ['HR_HEAD', 'HR_EXEC', 'SUPER_ADMIN'].includes(user!.role);
+  const canCreate = canAssign || !!user!.employee?.id;
   return (
     <>
-      <PageHeader title="Tasks" actions={<>{canAssign && <Btn kind="primary" onClick={() => setAdd(true)}>New task</Btn>}</>} />
+      <PageHeader title="Tasks" actions={<>{canCreate && <Btn kind="primary" onClick={() => setAdd(true)}>New task</Btn>}</>} />
       <div className="row between wrap mb">
         <Tabs tabs={[{ key: 'mine', label: 'Assigned to me' }, ...(user!.isApprover ? [{ key: 'team', label: 'My team' }] : [])]} value={scope} onChange={setScope} />
         <Tabs tabs={[{ key: 'board', label: 'Board' }, { key: 'list', label: 'List' }]} value={view} onChange={setView} />
@@ -245,11 +246,11 @@ export function Tasks() {
         </div>
       )}</Async>
       {add && <FormModal wide title="Create task" fields={[
-        { name: 'title', label: 'Title', required: true }, { name: 'assigneeId', label: 'Assign to', type: 'select', required: true, options: (dir.data ?? []).map((e: any) => ({ value: e.id, label: `${e.name} (${e.empCode})` })) },
+        { name: 'title', label: 'Title', required: true }, ...(canAssign ? [{ name: 'assigneeId', label: 'Assign to', type: 'select' as const, required: true, options: (dir.data ?? []).map((e: any) => ({ value: e.id, label: `${e.name} (${e.empCode})` })) }] : []),
         { name: 'priority', label: 'Priority', type: 'select', options: ['LOW', 'MEDIUM', 'HIGH', 'URGENT'].map((x) => ({ value: x, label: title(x) })) }, { name: 'dueDate', label: 'Due date', type: 'date' },
         { name: 'kind', label: 'Type', type: 'select', options: ['TASK', 'STORY', 'BUG', 'EPIC'].map((x) => ({ value: x, label: title(x) })) }, { name: 'storyPoints', label: 'Story points', type: 'number' }, { name: 'projectId', label: 'Project (optional)', type: 'select', options: (projs.data ?? []).map((p: any) => ({ value: p.id, label: `${p.code} — ${p.name}` })) }, { name: 'estHours', label: 'Estimated hours', type: 'number' }, { name: 'billable', label: 'Billable', type: 'checkbox' }, { name: 'description', label: 'Description', type: 'textarea' }]}
         initial={{ priority: 'MEDIUM', kind: 'TASK' }}
-        onSubmit={async (v) => { const r = await api.post('/tasks', { ...v, priority: v.priority || 'MEDIUM', kind: v.kind || 'TASK' }); if (r.overloadWarning) alert(`Heads-up: assignee now has ${r.workloadHours}h of open work (over 40h).`); s.reload(); }} onClose={() => setAdd(false)} />}
+        onSubmit={async (v) => { const r = await api.post('/tasks', { ...v, assigneeId: canAssign ? v.assigneeId : user!.employee!.id, priority: v.priority || 'MEDIUM', kind: v.kind || 'TASK' }); if (r.overloadWarning) alert(`Heads-up: assignee now has ${r.workloadHours}h of open work (over 40h).`); s.reload(); }} onClose={() => setAdd(false)} />}
       {open && <TaskModal id={open} onClose={() => { setOpen(null); s.reload(); }} />}
     </>
   );

@@ -42,13 +42,17 @@ router.post(
   '/tasks',
   h(async (req, res) => {
     const u = me(req);
-    if (!(await canAssign(u))) throw forbidden('Only Team Leads, managers and HR can create tasks');
+    const canAssignToOthers = await canAssign(u);
+    if (!canAssignToOthers && !u.empId) throw forbidden('This account cannot create a task without an employee profile');
     const b = z.object({
       title: z.string().min(3), description: z.string().optional().nullable(), priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']).default('MEDIUM'),
       dueDate: z.string().optional().nullable(), estHours: z.number().min(0).default(0), assigneeId: z.string(), teamId: z.string().optional().nullable(),
       clientId: z.string().optional().nullable(), billable: z.boolean().default(false),
       projectId: z.string().optional().nullable(), sprintId: z.string().optional().nullable(), storyPoints: z.number().int().min(0).max(100).optional().nullable(), kind: z.enum(['TASK', 'STORY', 'BUG', 'EPIC']).default('TASK'),
     }).parse(req.body);
+    // Regular employees may create a task for themselves when a manager has
+    // asked them to record the work, but they cannot assign it to anybody else.
+    if (!canAssignToOthers && b.assigneeId !== u.empId) throw forbidden('Employees can only create tasks for themselves');
     if (b.sprintId) {
       const sp = await prisma.sprint.findUnique({ where: { id: b.sprintId } });
       if (!sp || sp.projectId !== b.projectId) throw bad('That sprint does not belong to the selected project');
