@@ -214,7 +214,8 @@ function Ledger() {
 const COLS = ['ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'IN_REVIEW', 'COMPLETED'];
 export function Tasks() {
   const { user } = useAuth();
-  const [scope, setScope] = useState('mine');
+  const canSeeAll = ['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'].includes(user!.role);
+  const [scope, setScope] = useState(canSeeAll ? 'all' : 'mine');
   const [view, setView] = useState('board');
   const s = useLoad(() => api.get<any[]>(`/tasks?scope=${scope}`), [scope]);
   const [open, setOpen] = useState<string | null>(null);
@@ -227,7 +228,7 @@ export function Tasks() {
     <>
       <PageHeader title="Tasks" actions={<>{canCreate && <Btn kind="primary" onClick={() => setAdd(true)}>New task</Btn>}</>} />
       <div className="row between wrap mb">
-        <Tabs tabs={[{ key: 'mine', label: 'Assigned to me' }, ...(user!.isApprover ? [{ key: 'team', label: 'My team' }] : [])]} value={scope} onChange={setScope} />
+        <Tabs tabs={canSeeAll ? [{ key: 'all', label: 'All employees' }] : [{ key: 'mine', label: 'Assigned to me' }, ...(user!.isApprover ? [{ key: 'team', label: 'My team' }] : [])]} value={scope} onChange={setScope} />
         <Tabs tabs={[{ key: 'board', label: 'Board' }, { key: 'list', label: 'List' }]} value={view} onChange={setView} />
       </div>
       <Async state={s} empty="No tasks.">{(rows) => view === 'list' ? (
@@ -239,7 +240,7 @@ export function Tasks() {
               <div key={t.id} className="tcard" onClick={() => setOpen(t.id)}>
                 <b>{t.title}</b>
                 <div className="row between" style={{ marginTop: 6 }}><Badge v={t.priority} /><span className="muted" style={t.overdue ? { color: 'var(--bad)' } : undefined}>{fmtDate(t.dueDate)}</span></div>
-                {scope === 'team' && <div className="muted" style={{ marginTop: 4 }}>{t.assignee?.name}</div>}
+                {scope !== 'mine' && <div className="muted" style={{ marginTop: 4 }}>{t.assignee?.name}</div>}
                 <div className="progress" style={{ marginTop: 8 }}><i style={{ width: `${t.progress}%` }} /></div>
               </div>))}
           </div>))}
