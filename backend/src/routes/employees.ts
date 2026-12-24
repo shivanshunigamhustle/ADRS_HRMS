@@ -396,16 +396,18 @@ router.get(
     const hr = R.HR_ANY.includes(u.role) || u.role === 'IT_ADMIN';
     const self = u.empId === e.id;
     if (!hr && !self && !(await isManagerOf(u, e.id))) throw forbidden();
-    const [lifecycle, allocations, teams] = await Promise.all([
+    const [lifecycle, allocations, teams, projectMembers] = await Promise.all([
       prisma.lifecycleEvent.findMany({ where: { empId: e.id }, orderBy: { createdAt: 'desc' } }),
       prisma.allocation.findMany({ where: { empId: e.id }, include: { contract: { include: { client: true } } } }),
       prisma.teamMember.findMany({ where: { empId: e.id }, include: { team: true } }),
+      prisma.projectMember.findMany({ where: { empId: e.id }, include: { project: { select: { id: true, name: true, code: true, status: true } } }, orderBy: { project: { name: 'asc' } } }),
     ]);
     res.json({
       ...serialize(e, hr || self ? 'full' : 'basic'),
       lifecycle,
       teams: teams.map((t) => ({ id: t.team.id, name: t.team.name, role: t.role })),
       allocations: allocations.map((a) => ({ id: a.id, client: a.contract.client.name, role: a.role, pct: a.pct, startDate: a.startDate, endDate: a.endDate, status: a.status, ...(hr && me(req).role !== 'IT_ADMIN' ? { billRate: a.billRate } : {}) })),
+      projects: projectMembers.map((m) => ({ id: m.project.id, name: m.project.name, code: m.project.code, status: m.project.status, role: m.role, allocPct: m.allocPct })),
     });
   }),
 );

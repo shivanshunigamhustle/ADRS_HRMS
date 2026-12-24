@@ -29,7 +29,7 @@ export function Today() {
     <>
       <PageHeader title="Today" sub={`${now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}`} />
       {onb.data && onb.data.length > 0 && (
-        <div className="alert warn">Onboarding: {onb.data.map((o) => (
+        <div className="alert warn onboarding-banner">Onboarding: {onb.data.map((o) => (
           <span key={o.id} style={{ marginRight: 14 }}>{o.title} <button className="link" onClick={async () => { await api.patch(`/onboarding/${o.id}`, { status: 'DONE' }); onb.reload(); }}>mark done</button></span>
         ))}</div>
       )}

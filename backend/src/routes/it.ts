@@ -29,15 +29,16 @@ router.get(
     const where = seesAll(u.role) ? {} : { OR: [{ managerId: u.empId ?? '-' }, { members: { some: { empId: u.empId ?? '-' } } }] };
     const rows = await prisma.project.findMany({ where, include: { members: true, sprints: { where: { status: 'ACTIVE' } } }, orderBy: { createdAt: 'desc' } });
     const tasks = await prisma.task.groupBy({ by: ['projectId', 'status'], where: { projectId: { in: rows.map((r) => r.id) } }, _count: true });
+    const projectPeople = [...new Set(rows.flatMap((r) => [r.managerId, ...r.members.map((m) => m.empId)]).filter(Boolean) as string[])];
     const [mgrs, clients] = await Promise.all([
-      prisma.employee.findMany({ where: { id: { in: rows.map((r) => r.managerId).filter(Boolean) as string[] } }, select: { id: true, name: true } }),
+      prisma.employee.findMany({ where: { id: { in: projectPeople } }, select: { id: true, name: true } }),
       prisma.client.findMany({ where: { id: { in: rows.map((r) => r.clientId).filter(Boolean) as string[] } }, select: { id: true, name: true } }),
     ]);
     res.json(rows.map((p) => {
       const t = tasks.filter((x) => x.projectId === p.id);
       const total = t.reduce((a, x) => a + x._count, 0);
       const done = t.filter((x) => x.status === 'COMPLETED').reduce((a, x) => a + x._count, 0);
-      return { ...p, members: undefined, memberCount: p.members.length, activeSprint: p.sprints[0]?.name ?? null, sprints: undefined, manager: mgrs.find((m) => m.id === p.managerId)?.name, client: clients.find((c) => c.id === p.clientId)?.name, taskTotal: total, taskDone: done };
+      return { ...p, members: undefined, memberCount: p.members.length, memberNames: p.members.map((m) => mgrs.find((e) => e.id === m.empId)?.name).filter(Boolean), activeSprint: p.sprints[0]?.name ?? null, sprints: undefined, manager: mgrs.find((m) => m.id === p.managerId)?.name, client: clients.find((c) => c.id === p.clientId)?.name, taskTotal: total, taskDone: done };
     }));
   }),
 );

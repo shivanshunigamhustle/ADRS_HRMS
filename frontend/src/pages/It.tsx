@@ -24,6 +24,7 @@ export function Projects() {
           <Card className="project-card" key={p.id} title={<span>{p.name} <span className="muted" style={{ fontWeight: 400 }}>{p.code}</span></span>} actions={<Badge v={p.status} />}>
             <div className="muted" style={{ marginBottom: 8 }}>{title(p.type)}{p.client ? ` · ${p.client}` : ''}{p.manager ? ` · PM: ${p.manager}` : ''}</div>
             <div className="row between"><span>{p.taskDone}/{p.taskTotal} items done</span><span className="muted">{p.memberCount} people</span></div>
+            {p.memberNames?.length > 0 && <div className="muted" style={{ marginTop: 5 }}>Team: {p.memberNames.join(', ')}</div>}
             <div className="progress" style={{ margin: '8px 0' }}><i style={{ width: `${p.taskTotal ? (p.taskDone / p.taskTotal) * 100 : 0}%` }} /></div>
             <div className="row between"><span className="muted">{p.activeSprint ? `Sprint: ${p.activeSprint}` : 'No active sprint'}</span><Btn className="sm" onClick={() => setOpen(p.id)}>Open</Btn></div>
           </Card>

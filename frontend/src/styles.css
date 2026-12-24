@@ -94,6 +94,7 @@ button { font: inherit; }
 .grid { display: grid; gap: 16px; }
 .g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); } .g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .g-main { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.g-main > * { min-width: 0; }
 .project-grid { align-items: stretch; }
 .project-card { display: flex; flex-direction: column; min-width: 0; height: 100%; }
 .project-card .card-head { flex-wrap: nowrap; min-height: 70px; }
@@ -138,6 +139,8 @@ textarea.input { resize: vertical; }
 .tabs button { background: none; border: 0; padding: 9px 14px; cursor: pointer; color: var(--muted); font-weight: 550; border-bottom: 2px solid transparent; margin-bottom: -1px; white-space: nowrap; }
 .tabs button.on { color: var(--brand); border-color: var(--brand); }
 .alert { padding: 10px 14px; border-radius: 8px; margin: 8px 0; } .alert.bad { background: var(--bad-bg); color: var(--bad); } .alert.warn { background: var(--warn-bg); color: var(--warn); } .alert.good { background: var(--good-bg); color: var(--good); } .alert.info { background: var(--info-bg); color: var(--info); }
+.onboarding-banner { line-height: 1.45; overflow-wrap: anywhere; }
+.onboarding-banner > span { display: inline; }
 .empty { padding: 32px 20px; text-align: center; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 8px; }
 .empty svg { opacity: .55; }
 .payslips-card .empty { min-height: 220px; justify-content: center; }
