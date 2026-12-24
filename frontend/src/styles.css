@@ -515,3 +515,17 @@ a:active {
 }
 :root[data-theme='dark'] .profile-role { font-size: 11px; padding: 6px 8px 8px; }
 :root[data-theme='dark'] .profile-signout { font-size: 14px; padding: 8px; }
+
+/* Notifications must remain readable above the animated page background. */
+:root[data-theme='dark'] .bell .dropdown {
+  background: #0b2344 !important;
+  border-color: #38678f;
+  backdrop-filter: none !important;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .42);
+}
+:root:not([data-theme='dark']) .bell .dropdown {
+  background: #ffffff !important;
+  border-color: #c9d6e8;
+  backdrop-filter: none !important;
+  box-shadow: 0 12px 28px rgba(18, 46, 82, .22);
+}
