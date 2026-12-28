@@ -98,8 +98,10 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const loc = useLocation();
+  const [instantPath, setInstantPath] = useState(loc.pathname);
   useEffect(() => { document.documentElement.dataset.theme = 'dark'; try { localStorage.setItem('theme', 'dark'); } catch { /* storage blocked */ } }, []);
   useEffect(() => setOpen(false), [loc.pathname]);
+  useEffect(() => setInstantPath(loc.pathname), [loc.pathname]);
   useEffect(() => {
     const closeProfile = (event: MouseEvent) => { if (!profileRef.current?.contains(event.target as Node)) setProfileOpen(false); };
     document.addEventListener('mousedown', closeProfile);
@@ -116,6 +118,7 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
     setOpenGroups({});
     try { localStorage.setItem('navOpen', '{}'); } catch { /* storage blocked */ }
   };
+  const markNav = (path: string) => { setInstantPath(path); closeGroups(); };
   useEffect(() => {
     const closeOnPageClick = (event: PointerEvent) => {
       const target = event.target as HTMLElement | null;
@@ -144,19 +147,19 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Primary">
         <nav className="nav" aria-label="Primary navigation">
           {visible.filter((r) => r.path === '/').map((r) => (
-            <NavLink key={r.path} to={r.path} end onClick={closeGroups} className={({ isActive }) => `top-dashboard-link ${isActive ? 'active' : ''}`}><span className="ico"><LayoutDashboard size={17} strokeWidth={1.9} /></span>{r.label}</NavLink>
+            <NavLink key={r.path} to={r.path} end onClick={() => markNav(r.path)} className={({ isActive }) => `top-dashboard-link ${(isActive || instantPath === r.path) ? 'active' : ''}`}><span className="ico"><LayoutDashboard size={17} strokeWidth={1.9} /></span>{r.label}</NavLink>
           ))}
           {visible.filter((r) => r.path === '/approvals').map((r) => (
-            <NavLink key={r.path} to={r.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>{r.label}</NavLink>
+            <NavLink key={r.path} to={r.path} onClick={() => markNav(r.path)} className={({ isActive }) => `top-project-link ${(isActive || instantPath === r.path) ? 'active' : ''}`}>{r.label}</NavLink>
           ))}
           {visible.filter((r) => r.top).map((r) => (
-            <NavLink key={r.path} to={r.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>{r.label}</NavLink>
+            <NavLink key={r.path} to={r.path} onClick={() => markNav(r.path)} className={({ isActive }) => `top-project-link ${(isActive || instantPath === r.path) ? 'active' : ''}`}>{r.label}</NavLink>
           ))}
           {groups.map((g) => (
             <div key={g}>
               <button type="button" className={`nav-group ${activeGroup === g ? 'active' : ''}`} aria-expanded={isOpen(g)} onClick={() => toggleGroup(g)}>{g}<ChevronDown size={14} className={isOpen(g) ? '' : 'rot'} /></button>
               {isOpen(g) && <div className="nav-menu">{visible.filter((r) => r.group === g && !hiddenFromMenus.has(r.path)).map((r) => (
-                <NavLink key={r.path} to={r.path} end={r.path === '/'} onClick={closeGroups} className={({ isActive }) => (isActive ? 'active' : '')}><span className="ico">{(() => { const I = ICON[r.path] ?? Circle; return <I size={17} strokeWidth={1.9} />; })()}</span>{r.label}</NavLink>
+                <NavLink key={r.path} to={r.path} end={r.path === '/'} onClick={() => markNav(r.path)} className={({ isActive }) => ((isActive || instantPath === r.path) ? 'active' : '')}><span className="ico">{(() => { const I = ICON[r.path] ?? Circle; return <I size={17} strokeWidth={1.9} />; })()}</span>{r.label}</NavLink>
               ))}</div>}
             </div>
           ))}

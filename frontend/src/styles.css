@@ -32,7 +32,7 @@ button { font: inherit; }
 .nav > div, .nav > a, .nav-group, .top-project-link, .top-dashboard-link { flex: 0 0 auto; white-space: nowrap; }
 .nav > div { position: relative; }
 .nav-group { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 9px 12px; min-height: 38px; font-weight: 600; }
-.nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; min-height: 38px; box-sizing: border-box; border-radius: 8px; color: var(--nav-ink); font-weight: 600; transition: background-color .18s ease, color .18s ease, box-shadow .18s ease; }
+.nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; min-height: 38px; box-sizing: border-box; border-radius: 8px; color: var(--nav-ink); font-weight: 600; transition: none; }
 .nav a:hover { background: var(--surface-2); }
 .nav-menu { position: absolute; top: calc(100% + 4px); left: 0; width: 205px; padding: 6px; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 20px rgba(20, 30, 60, .10); z-index: 35; animation: nav-menu-in .16s ease-out; transform-origin: top left; }
 .nav-menu a { margin: 0; }
@@ -374,7 +374,7 @@ textarea.input { resize: vertical; }
 .banner { display: flex; align-items: center; gap: 10px; padding: 10px 24px; background: var(--warn-bg); color: var(--warn); font-weight: 500; border-bottom: 1px solid var(--line); }
 .banner a { color: inherit; text-decoration: underline; font-weight: 700; }
 
-.nav-group { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; cursor: pointer; border-radius: 6px; text-align: left; font-family: inherit; transition: background-color .18s ease, color .18s ease, box-shadow .18s ease; }
+.nav-group { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0; cursor: pointer; border-radius: 6px; text-align: left; font-family: inherit; transition: none; }
 .nav-group:hover { background: var(--surface-2); color: var(--text); }
 .nav-group svg { transition: transform .18s ease; } .nav-group svg.rot { transform: rotate(-90deg); }
 .nav a { margin-left: 2px; }
