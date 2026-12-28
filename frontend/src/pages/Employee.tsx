@@ -521,13 +521,6 @@ export function ProfileSettings() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [theme, setTheme] = useState<'light' | 'dark'>(() => (document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light'));
-
-  const applyTheme = (next: 'light' | 'dark') => {
-    setTheme(next);
-    document.documentElement.dataset.theme = next;
-    localStorage.setItem('theme', next);
-  };
 
   const changePassword = async (event: { preventDefault: () => void }) => {
     event.preventDefault();
@@ -576,13 +569,6 @@ export function ProfileSettings() {
               <Btn kind="primary" type="submit" busy={busy}>Update password</Btn>
             </div>
           </form>
-        </Card>
-        <Card title="Appearance">
-          <p className="muted" style={{ marginTop: 0 }}>Choose how ADRS HRMS looks on this device.</p>
-          <div className="row gap">
-            <Btn kind={theme === 'light' ? 'primary' : 'default'} onClick={() => applyTheme('light')}>Light</Btn>
-            <Btn kind={theme === 'dark' ? 'primary' : 'default'} onClick={() => applyTheme('dark')}>Dark</Btn>
-          </div>
         </Card>
       </div>
     </>
