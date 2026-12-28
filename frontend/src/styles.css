@@ -28,11 +28,11 @@ button { font: inherit; }
 .sidebar { background: var(--nav); color: var(--nav-ink); border-bottom: 1px solid var(--line); padding: 8px 22px; position: sticky; top: 0; height: auto; z-index: 30; display: flex; align-items: center; gap: 24px; overflow: visible; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0; color: var(--text); font-weight: 700; font-size: 16px; flex: 0 0 auto; }
 .brand-mark { width: 32px; height: 32px; border-radius: 9px; background: linear-gradient(135deg, #4f7bff, #2f5bea); display: grid; place-items: center; color: #fff; box-shadow: 0 4px 12px rgba(47,91,234,.4); }
-.nav { display: flex; align-items: center; justify-content: center; gap: 4px; flex: 1; min-width: 0; overflow: visible; }
+.nav { display: flex; align-items: center; justify-content: center; gap: 4px; flex: 1; min-width: 0; overflow: visible; position: relative; }
 .nav > div, .nav > a, .nav-group, .top-project-link, .top-dashboard-link { flex: 0 0 auto; white-space: nowrap; }
 .nav > div { position: relative; }
-.nav-group { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 9px 12px; }
-.nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 8px; color: var(--nav-ink); font-weight: 500; transition: background-color .18s ease, color .18s ease, box-shadow .18s ease; }
+.nav-group { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); padding: 9px 12px; min-height: 38px; font-weight: 600; }
+.nav a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; min-height: 38px; box-sizing: border-box; border-radius: 8px; color: var(--nav-ink); font-weight: 600; transition: background-color .18s ease, color .18s ease, box-shadow .18s ease; }
 .nav a:hover { background: var(--surface-2); }
 .nav-menu { position: absolute; top: calc(100% + 4px); left: 0; width: 205px; padding: 6px; display: grid; gap: 2px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 20px rgba(20, 30, 60, .10); z-index: 35; animation: nav-menu-in .16s ease-out; transform-origin: top left; }
 .nav-menu a { margin: 0; }
@@ -379,6 +379,13 @@ textarea.input { resize: vertical; }
 .nav-group svg { transition: transform .18s ease; } .nav-group svg.rot { transform: rotate(-90deg); }
 .nav a { margin-left: 2px; }
 
+
+/* Keep the current location visually lifted without moving the whole nav row. */
+.nav a.active, .nav-group.active {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 5px 12px rgba(20, 48, 90, .18);
+}
+
 @keyframes nav-menu-in {
   from { opacity: 0; transform: translateY(-4px) scale(.98); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -470,7 +477,7 @@ a:active {
 :root[data-theme='dark'] .card-head, :root[data-theme='dark'] .table th { background: rgba(255, 255, 255, .055); }
 :root[data-theme='dark'] .nav a, :root[data-theme='dark'] .nav-group, :root[data-theme='dark'] .tabs button, :root[data-theme='dark'] .icon-btn, :root[data-theme='dark'] .global-search-button, :root[data-theme='dark'] .link { color: var(--text); }
 :root[data-theme='dark'] .nav a:hover, :root[data-theme='dark'] .nav-group:hover, :root[data-theme='dark'] .top-project-link:hover { background: transparent; color: #fff !important; }
-:root[data-theme='dark'] .nav-group[aria-expanded='true'] { background: #2f5f92; color: #fff; border-radius: 8px; box-shadow: 0 5px 14px rgba(0, 0, 0, .20); }
+:root[data-theme='dark'] .nav-group[aria-expanded='true'] { background: transparent; color: var(--text); border-radius: 8px; box-shadow: none; }
 :root[data-theme='dark'] .nav-group.active { background: #2f5f92; color: #fff; border-radius: 8px; box-shadow: 0 5px 14px rgba(0, 0, 0, .20); }
 :root[data-theme='dark'] .nav-menu { background: #0b2344; border-color: rgba(155, 210, 255, .42); box-shadow: 0 12px 24px rgba(0, 0, 0, .32); }
 :root[data-theme='dark'] .nav-menu a.active { background: #2f8ee5; color: #fff !important; }
@@ -506,6 +513,15 @@ a:active {
 .nav a:hover, .nav-group:hover, .top-project-link:hover, .top-dashboard-link:hover,
 .nav a:active, .nav-group:active, .top-project-link:active, .top-dashboard-link:active {
   transform: none !important;
+}
+
+.nav a.active, .nav-group.active { transform: translateY(-2px) !important; transition: none; }
+
+/* The button under the cursor gets the same subtle lift, so the focus follows
+   the user's pointer across every navigation item. */
+.nav a:hover, .nav-group:hover {
+  transform: translateY(-2px) !important;
+  box-shadow: 0 5px 12px rgba(20, 48, 90, .18);
 }
 
 /* Keep sign-in visually consistent with the main blue technology theme. */
