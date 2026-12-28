@@ -21,17 +21,26 @@ async function autoApproveTimesheets() {
 }
 
 async function dailyReminders() {
-  const key = `lastReminder:${today()}`;
-  if (await prisma.setting.findUnique({ where: { key } })) return;
-  await prisma.setting.create({ data: { key, value: '1' } });
   const t = today();
   const s = await settings();
+  // This job runs every minute and also runs once when the server starts.
+  // Do not send the daily no-check-in reminder during startup (which used to
+  // make a Super Admin login appear to notify every employee).  The reminder
+  // is only due at the configured policy time.
+  const reminderTime = String(s.noCheckinReminderTime ?? '10:30');
+  if (indiaTime() !== reminderTime) return;
+  const key = `lastReminder:${t}`;
+  if (await prisma.setting.findUnique({ where: { key } })) return;
   if (s.weeklyOffs.includes(dow(t)) || (await holidaySet(t, t)).size) return;
+  await prisma.setting.create({ data: { key, value: '1' } });
   // no check-in yet
   const emps = await prisma.employee.findMany({ where: { status: 'ACTIVE' }, select: { id: true, workDays: true } });
   const present = new Set((await prisma.attendanceDay.findMany({ where: { date: t } })).map((a) => a.empId));
   const onLeave = new Set((await prisma.leaveRequest.findMany({ where: { status: 'APPROVED', fromDate: { lte: t }, toDate: { gte: t } } })).map((l) => l.empId));
-  for (const e of emps) if (!present.has(e.id) && !onLeave.has(e.id)) await notifyEmp(e.id, 'You have not checked in yet today', undefined, '/today');
+  for (const e of emps) {
+    if (parseEmployeeWorkDays(e.workDays).includes(dow(t)) && !present.has(e.id) && !onLeave.has(e.id))
+      await notifyEmp(e.id, 'You have not checked in yet today', undefined, '/today');
+  }
   // yesterday work logs missing
   const y = addDays(t, -1);
   const yPresent = await prisma.attendanceDay.findMany({ where: { date: y } });
