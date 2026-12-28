@@ -40,7 +40,7 @@ const ROUTES: RouteDef[] = [
   { path: '/projects', label: 'Projects & sprints', group: 'My Work', show: (u) => isEmp(u) && u.panel !== 'client' && !['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN'].includes(u.role), el: <It.Projects /> },
   // Managers and HR roles can create/assign tasks even when their account has
   // no employee profile, so keep Tasks visible for those roles too.
-  { path: '/tasks', label: 'Tasks', group: 'Operations', show: (u) => isEmp(u) || ['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'].includes(u.role), el: <Me.Tasks /> },
+  { path: '/tasks', label: 'Tasks', group: 'Projects', show: (u) => isEmp(u) || ['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'].includes(u.role), el: <Me.Tasks /> },
   { path: '/worklogs', label: 'Work logs', group: 'My Work', show: isEmp, el: <Me.WorkLogs /> },
   { path: '/timesheets', label: 'Timesheets', group: 'My Work', show: isEmp, el: <Me.Timesheets /> },
   { path: '/payslips', label: 'Payslips & tax', group: 'My Pay', show: isEmp, el: <Me.Payslips /> },
@@ -68,7 +68,7 @@ const ROUTES: RouteDef[] = [
   { path: '/hr-performance', label: 'Performance (all)', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'), el: <Hr.PerformanceAll /> },
   { path: '/asset-register', label: 'Asset register', group: 'Operations', show: inRoles('SUPER_ADMIN', 'HR_HEAD', 'HR_EXEC', 'IT_ADMIN', 'ADMIN_VIEWER'), el: <Hr.AssetRegister /> },
   { path: '/exits', label: 'Exit & F&F', group: 'HR', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC', 'PAYROLL_EXEC', 'IT_ADMIN', 'FINANCE'), el: <Hr.Exits /> },
-  { path: '/project-overview', label: 'Project oversight', group: 'Operations', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'), el: <It.Projects /> },
+  { path: '/project-overview', label: 'Project oversight', group: 'Projects', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'), el: <It.Projects /> },
   // admin
   { path: '/users', label: 'Users & roles', group: 'Admin', show: inRoles('SUPER_ADMIN', 'IT_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD'), el: <Ad.Users /> },
   { path: '/org', label: 'Organisation setup', group: 'Admin', show: inRoles('SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD'), el: <Ad.Org /> },
