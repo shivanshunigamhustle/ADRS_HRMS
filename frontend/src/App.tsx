@@ -37,10 +37,10 @@ const ROUTES: RouteDef[] = [
   { path: '/today', label: 'Today', group: 'My Work', show: isEmp, el: <Me.Today /> },
   { path: '/attendance', label: 'Attendance', group: 'My Work', show: isEmp, el: <Me.Attendance /> },
   { path: '/leave', label: 'Leave', group: 'My Work', show: (u) => isEmp(u) && !['SUPER_ADMIN', 'ADMIN_VIEWER', 'HR_HEAD', 'HR_EXEC'].includes(u.role), el: <Me.Leave /> },
-  { path: '/projects', label: 'Projects & sprints', group: 'My Work', show: (u) => isEmp(u) && u.panel !== 'client' && !['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN'].includes(u.role), el: <It.Projects /> },
+  { path: '/projects', label: 'Projects & sprints', group: 'My Work', show: (u) => isEmp(u) && u.panel !== 'client' && !['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'].includes(u.role), el: <It.Projects /> },
   // Managers and HR roles can create/assign tasks even when their account has
   // no employee profile, so keep Tasks visible for those roles too.
-  { path: '/tasks', label: 'Tasks', group: 'Projects', show: (u) => isEmp(u) || ['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'].includes(u.role), el: <Me.Tasks /> },
+  { path: '/tasks', label: 'Tasks', group: 'Operations', show: (u) => isEmp(u) || ['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'].includes(u.role), el: <Me.Tasks /> },
   { path: '/worklogs', label: 'Work logs', group: 'My Work', show: isEmp, el: <Me.WorkLogs /> },
   { path: '/timesheets', label: 'Timesheets', group: 'My Work', show: isEmp, el: <Me.Timesheets /> },
   { path: '/payslips', label: 'Payslips & tax', group: 'My Pay', show: isEmp, el: <Me.Payslips /> },
