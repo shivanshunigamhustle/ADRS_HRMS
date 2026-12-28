@@ -30,7 +30,7 @@ const inRoles = (...r: string[]) => (u: User) => r.includes(u.role);
 const any = (...f: ((u: User) => boolean)[]) => (u: User) => f.some((x) => x(u));
 const HR_OR_ADMIN = inRoles(...ADMIN, ...HRALL);
 
-interface RouteDef { path: string; label: string; group: string; show: (u: User) => boolean; el: ReactNode; nav?: boolean }
+interface RouteDef { path: string; label: string; group: string; show: (u: User) => boolean; el: ReactNode; nav?: boolean; top?: boolean }
 const ROUTES: RouteDef[] = [
   { path: '/', label: 'Dashboard', group: 'Overview', show: () => true, el: <Sh.Dashboard /> },
   // self-service
@@ -40,7 +40,7 @@ const ROUTES: RouteDef[] = [
   { path: '/projects', label: 'Projects & sprints', group: 'My Work', show: (u) => isEmp(u) && u.panel !== 'client' && !['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'].includes(u.role), el: <It.Projects /> },
   // Managers and HR roles can create/assign tasks even when their account has
   // no employee profile, so keep Tasks visible for those roles too.
-  { path: '/tasks', label: 'Tasks', group: 'Operations', show: (u) => isEmp(u) || ['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'].includes(u.role), el: <Me.Tasks /> },
+  { path: '/tasks', label: 'Tasks', group: 'Operations', top: true, show: (u) => isEmp(u) || ['SUPER_ADMIN', 'ADMIN_VIEWER', 'IT_ADMIN', 'HR_HEAD'].includes(u.role), el: <Me.Tasks /> },
   { path: '/worklogs', label: 'Work logs', group: 'My Work', show: isEmp, el: <Me.WorkLogs /> },
   { path: '/timesheets', label: 'Timesheets', group: 'My Work', show: isEmp, el: <Me.Timesheets /> },
   { path: '/payslips', label: 'Payslips & tax', group: 'My Pay', show: isEmp, el: <Me.Payslips /> },
@@ -107,7 +107,7 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
   }, []);
   const visible = ROUTES.filter((r) => r.show(user));
   const hiddenFromMenus = new Set(['/projects', '/profile', '/notifications', '/admin-notifications', '/health']);
-  const groups = [...new Set(visible.filter((r) => r.path !== '/' && r.group !== 'Approvals' && (r.group !== 'Me' || isEmp(user)) && !hiddenFromMenus.has(r.path)).map((r) => r.group))];
+  const groups = [...new Set(visible.filter((r) => r.path !== '/' && !r.top && r.group !== 'Approvals' && (r.group !== 'Me' || isEmp(user)) && !hiddenFromMenus.has(r.path)).map((r) => r.group))];
   // Sidebar groups use an exclusive accordion: opening one closes every other group.
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() => { try { return JSON.parse(localStorage.getItem('navOpen') || '{}'); } catch { return {}; } });
   const activeGroup = visible.filter((r) => r.path !== '/' && loc.pathname.startsWith(r.path)).sort((a, b) => b.path.length - a.path.length)[0]?.group;
@@ -150,6 +150,9 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
             <NavLink key={r.path} to={r.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>{r.label}</NavLink>
           ))}
           {visible.filter((r) => r.path === '/approvals').map((r) => (
+            <NavLink key={r.path} to={r.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>{r.label}</NavLink>
+          ))}
+          {visible.filter((r) => r.top).map((r) => (
             <NavLink key={r.path} to={r.path} onClick={closeGroups} className={({ isActive }) => `top-project-link ${isActive ? 'active' : ''}`}>{r.label}</NavLink>
           ))}
           {groups.map((g) => (
