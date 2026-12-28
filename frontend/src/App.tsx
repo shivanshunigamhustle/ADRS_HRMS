@@ -142,7 +142,7 @@ function Layout({ user, children }: { user: User; children: ReactNode }) {
       <a className="skip-link" href="#main">Skip to main content</a>
       {open && <button className="sidebar-backdrop" aria-label="Close navigation" onClick={() => setOpen(false)} />}
       <aside className={`sidebar ${open ? 'open' : ''}`} aria-label="Primary">
-        <nav className="nav">
+        <nav className="nav" aria-label="Primary navigation">
           {visible.filter((r) => r.path === '/').map((r) => (
             <NavLink key={r.path} to={r.path} end onClick={closeGroups} className={({ isActive }) => `top-dashboard-link ${isActive ? 'active' : ''}`}><span className="ico"><LayoutDashboard size={17} strokeWidth={1.9} /></span>{r.label}</NavLink>
           ))}
