@@ -23,16 +23,22 @@ async function autoApproveTimesheets() {
 async function dailyReminders() {
   const t = today();
   const s = await settings();
-  // This job runs every minute and also runs once when the server starts.
-  // Do not send the daily no-check-in reminder during startup (which used to
-  // make a Super Admin login appear to notify every employee).  The reminder
-  // is only due at the configured policy time.
+  // This job runs every minute and also runs once when the server starts. The
+  // due-time check deliberately allows a late run: on hosts that sleep an
+  // in-process scheduler can wake up after the configured minute.
   const reminderTime = String(s.noCheckinReminderTime ?? '10:30');
-  if (indiaTime() !== reminderTime) return;
+  if (minutesSinceMidnight(indiaTime()) < minutesSinceMidnight(reminderTime)) return;
   const key = `lastReminder:${t}`;
   if (await prisma.setting.findUnique({ where: { key } })) return;
   if (s.weeklyOffs.includes(dow(t)) || (await holidaySet(t, t)).size) return;
-  await prisma.setting.create({ data: { key, value: '1' } });
+  try {
+    await prisma.setting.create({ data: { key, value: '1' } });
+  } catch (e: any) {
+    // Multiple web instances/cron invocations may arrive together. The
+    // unique setting key is the idempotency lock; another instance won it.
+    if (e?.code === 'P2002') return;
+    throw e;
+  }
   // no check-in yet
   const emps = await prisma.employee.findMany({ where: { status: 'ACTIVE' }, select: { id: true, workDays: true } });
   const present = new Set((await prisma.attendanceDay.findMany({ where: { date: t } })).map((a) => a.empId));
@@ -55,6 +61,11 @@ async function dailyReminders() {
 function indiaTime() {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(new Date());
   return `${parts.find((p) => p.type === 'hour')?.value}:${parts.find((p) => p.type === 'minute')?.value}`;
+}
+
+function minutesSinceMidnight(value: string) {
+  const [hours, minutes] = value.split(':').map(Number);
+  return (Number.isFinite(hours) ? hours : 0) * 60 + (Number.isFinite(minutes) ? minutes : 0);
 }
 
 async function attendanceScheduleReminders() {

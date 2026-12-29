@@ -120,6 +120,22 @@ Expected response:
 {"status":"ok"}
 ```
 
+### Scheduled e-mails on sleeping hosts
+
+The API also runs jobs in-process, but a sleeping web service cannot execute a
+timer. Configure a scheduler to call this endpoint every minute so reminders,
+escalations and automatic approvals continue without a Super Admin login:
+
+```text
+GET https://YOUR-BACKEND.onrender.com/api/v1/cron/jobs
+Header: x-cron-secret: <same value as CRON_SECRET>
+```
+
+Set `CRON_SECRET` on the backend and configure Render Cron or another trusted
+HTTP scheduler to send the request every minute. The daily reminder is
+idempotent and will run once if the service wakes shortly after its configured
+time.
+
 ## Payroll and payslips
 
 - HR can create payroll runs and calculate salary.

@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ZodError } from 'zod';
 import { prisma, HttpError, audit } from './core.js';
-import { startJobs } from './jobs.js';
+import { runJobs, startJobs } from './jobs.js';
 import { loadSmtpFromDb } from './routes/admin.js';
 import './routes/leave.js'; // registers approval handlers
 import { provisionEnvSuperAdmin, router as authRouter } from './routes/auth.js';
@@ -53,6 +53,16 @@ app.use((req, res, next) => {
 
 app.get('/api/health', (_q, res) => res.json({ status: 'ok' }));
 app.get('/api/v1/health', (_q, res) => res.json({ status: 'ok' }));
+// External schedulers (Render Cron, GitHub Actions, UptimeRobot, etc.) can
+// wake a sleeping web service and run the same jobs as the in-process timer.
+// This keeps scheduled e-mails independent of a Super Admin login.
+app.get('/api/v1/cron/jobs', async (req, res) => {
+  const secret = process.env.CRON_SECRET?.trim();
+  const supplied = req.get('x-cron-secret') || req.get('authorization')?.replace(/^Bearer\s+/i, '');
+  if (!secret || supplied !== secret) return res.status(401).json({ error: 'Unauthorized' });
+  await runJobs();
+  res.json({ ok: true });
+});
 // Public, read-only logo used by transactional e-mails when no separate
 // frontend URL is configured. Keeping these endpoints outside authentication
 // is required because mail clients fetch them without an app session.
